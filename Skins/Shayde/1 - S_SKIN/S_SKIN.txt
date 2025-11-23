@@ -1,0 +1,11 @@
+name = Shayde
+flags = 0
+realname = Shayde
+hudname = SHAYDE
+prefcolor = Volcanic
+supercolor = Cobalt
+ability = CA_NONE
+ability2 = CA2_SPINDASH
+actionspd = 60
+maxdash = 72
+contangle = 3

@@ -1,0 +1,280 @@
+Lump SA1TOS
+Title = It_Doesn't_Matter
+Alttitle = Theme_Of_Sonic
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 144
+
+Lump SA2TOS
+Title = Throw_It_All_Away
+Alttitle = Theme_Of_Shadow
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 142
+
+Lump OPNYHT
+Title = Open_Your_Heart
+Alttitle = Theme_Of_SONIC_ADVENTURE
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 158
+
+Lump LIVEAN
+Title = Live_and_Learn
+Alttitle = Theme_Of_SONIC_ADVENTURE_2
+Authors = Johnny_Gioeli
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 172
+
+Lump SHEROES
+Title = What_I'm_Made_Of
+Alttitle = Theme_Of_SONIC_HEROES
+Authors = Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 180
+
+Lump _WL4TI
+Title = Work_It!
+Authors = Ryoji_Yoshitomi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 120
+
+Lump SA1CYB
+Title = Choose_Your_Buddy!
+Authors = Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 124
+
+Lump HEYYOU
+Title = SA1_Speedup_Theme
+Alttitle = Hey_You!_It's_Time_to_Speed_Up!!
+Authors = Jun_Senoue
+Soundtestpage = 1
+Stoppingtime = 20000
+Soundtestcond = 0
+BPM = 158
+
+Lump NOFEAR
+Title = SA1_Invincibility_Theme
+Alttitle = Invincible..._No_Fear!
+Authors = Jun_Senoue
+Soundtestpage = 1
+Stoppingtime = 20000
+Soundtestcond = 0
+BPM = 150
+
+Lump STILLI
+Title = SA2_Invincibility_Theme
+Alttitle = Still_Invincible..._No_Fear!
+Authors = Jun_Senoue
+Soundtestpage = 1
+Stoppingtime = 20000
+Soundtestcond = 0
+BPM = 150
+
+Lump SAGAIN
+Title = SA2_Speedup_Theme
+Alttitle = Hey_You!_It's_Time_to_Speed_Up_Again!!
+Authors = Jun_Senoue
+Soundtestpage = 1
+Stoppingtime = 20000
+Soundtestcond = 0
+BPM = 168
+
+Lump SA1TOS
+Title = It_Doesn't_Matter
+Alttitle = It_Doesn't_Matter_...Theme_of_Sonic
+Authors = Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 144
+
+Lump SA1SS0
+Title = Station_Square
+Alttitle = Welcome_to_Station_Square
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 172
+
+Lump SA1MR0
+Title = Mystic_Ruins
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 100
+
+Lump SA1RM1
+Title = Red_Mountain_Act_1
+Alttitle = Mt._Red,_A_Symbol_Of_Thrill
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 138
+
+Lump SA1RM2
+Title = Red_Mountain_Act_2
+Alttitle = Red_Hot_Skull
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 103
+
+Lump SA1EC1
+Title = Emerald_Coast_Act_1
+Alttitle = Azure_Blue_World
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 172
+
+Lump SA1EC2
+Title = Emerald_Coast_Act_1
+Alttitle = Windy_and_Ripply
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 172
+
+Lump SA1WV1
+Title = Windy_Valley_Act_1
+Alttitle = Windy_Hill
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 136
+
+Lump SA1WV2
+Title = Windy_Valley_Act_2
+Alttitle = Tornado
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 136
+
+Lump SA1WV3
+Title = Windy_Valley_Act_3
+Alttitle = The_Air
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 136
+
+Lump SA1FE1
+Title = Final_Egg_Act_1
+Alttitle = Mechanical_Resonance
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 118
+
+Lump SA1FE2
+Title = Final_Egg_Act_2
+Alttitle = Crank_the_Heat_Up!!
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 130
+
+Lump SA1LW1
+Title = Lost_World_Act_1
+Alttitle = Tricky_Maze
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 114
+
+Lump SA1LW2
+Title = Lost_World_Act_2
+Alttitle = Leading_Lights
+Authors = Jun_Senoue,_Kenichi_Tokoi
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1HS1
+Title = Hot_Shelter_Act_1
+Alttitle = Bad_Taste_Aquarium
+Authors = Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1HS2
+Title = Hot_Shelter_Act_2
+Alttitle = Red_Barrage_Area
+Authors = Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1TP1
+Title = Twinkle_Park_Act_2
+Alttitle = Pleasure_Castle
+Authors = Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1TP3
+Title = Twinkle_Park_Act_3
+Alttitle = Fakery_Way
+Authors = Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1SD1
+Title = Sky_Deck_Act_1
+Alttitle = Skydeck_A_Go!_Go!
+Authors = Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1SD2
+Title = Sky_Deck_Act_2
+Alttitle = General_Offensive
+Authors = Kenichi_Tokoi,_Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1CO2
+Title = Casinopolis_(Sewers)
+Alttitle = Dilapidated_Way
+Authors = Kenichi_Tokoi,_Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1SH1
+Title = Speed_Highway_Act_1
+Alttitle = Run_Through_The_Speed_Highway
+Authors = Kenichi_Tokoi,_Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1SH3
+Title = Speed_Highway_Act_3
+Alttitle = At_Dawn
+Authors = Kenichi_Tokoi,_Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 104
+
+Lump SA1OPT
+Title = Options
+Alttitle = Funky_Groove_Makes_U_Hot!?
+Authors = Jun_Senoue
+Soundtestpage = 1
+Soundtestcond = 0
+BPM = 112

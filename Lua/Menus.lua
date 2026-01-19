@@ -34,9 +34,10 @@ local defaultKombiOptions = {
 }
 
 local KOMBI_OPTION_KEYS = {}
-for k,_ in pairs(defaultKombiOptions) do
-    table.insert(KOMBI_OPTION_KEYS, k)
+for k in pairs(defaultKombiOptions) do
+	table.insert(KOMBI_OPTION_KEYS, k)
 end
+table.sort(KOMBI_OPTION_KEYS)
 
 local function splitCSV(s)
 	if not s or s == "" then return {} end
@@ -53,7 +54,10 @@ end
 local function serializeOptions(tbl)
 	local out = {}
 	for _, key in ipairs(KOMBI_OPTION_KEYS) do
-		local v = tbl and tbl[key] or defaultKombiOptions[key]
+		local v = tbl and tbl[key]
+		if v == nil then
+			v = defaultKombiOptions[key]
+		end
 		-- encode nil as empty string so positions remain aligned
 		if v == nil then
 			out[#out+1] = ""
@@ -73,7 +77,14 @@ local function deserializeOptions(payload)
 			-- attempt to coerce to number if default is a number
 			local defaultVal = defaultKombiOptions[key]
 			if type(defaultVal) == "number" then
-				out[key] = tonumber(part) or defaultVal
+				local attempt = tonumber(part)
+				print(key)
+				print(type(defaultVal), type(part), attempt)
+				if attempt == nil then
+					print("Attempt to coerce " .. part .. " into number failed!")
+					attempt = defaultVal
+				end
+				out[key] = attempt
 			else
 				out[key] = part
 			end
@@ -142,13 +153,23 @@ addHook("PlayerThink", function(player)
 	local options = loadOptions(player)
 	if not options then return end
 
-	COM_BufInsertText(player, "ko " .. serializeOptions(options))
+	if multiplayer then
+		-- We are in MULTIPLAYER, which entails resynchs up the ass if we don't
+		-- load our options through NetXCmd
+		COM_BufInsertText(player, "ko " .. serializeOptions(options))
+	else
+		player.kombioptions = options
+	end
 end)
 
 -- Sets a single option directly
 rawset(_G, "K_SetOption", function(player, optionName, value)
 	if not player.kombioptions then
-		player.kombioptions = loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
+		if multiplayer then
+			print("TODO: NETSAFE ON-DEMAND OPTION LOADING!")
+		else
+			player.kombioptions = loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
+		end
 	end
 	player.kombioptions[optionName] = value
 	saveOptions(player)
@@ -157,7 +178,11 @@ end)
 -- Sets a skin-specific option within a table of options
 rawset(_G, "K_SetCharOption", function(player, optionName, value)
 	if not player.kombioptions then
-		player.kombioptions = loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
+		if multiplayer then
+			print("TODO: NETSAFE ON-DEMAND OPTION LOADING!")
+		else
+			player.kombioptions = loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
+		end
 	end
 
 	local skin = player.mo and player.mo.skin
@@ -250,7 +275,7 @@ local function getCharacterName(name)
 	end
 end
 
-local menu_options = {
+kombi.menu_options = {
 	{
 		header = '"The Important Stuff"',
 		tooltip = "Options for reminders and stability.",
@@ -349,6 +374,12 @@ local menu_options = {
 			tooltip = "Allows " .. getCharacterName("Kombi") .. " and co. to bonk on ceilings and walls.",
 		},
 		{
+			label = "Enable Health System",
+			option = "enableHealthSystem",
+			type = "boolean",
+			tooltip = "Activates special health systems.",
+		},
+		{
 			label = "Maximum Ring Drop",
 			option = "maxRingDrop",
 			type = "integer",
@@ -356,12 +387,6 @@ local menu_options = {
 			max = 32,
 			tooltip = {"How many rings you can recollect.",
 				"No, this doesn't go higher than 32. I see you people."},
-		},
-		{
-			label = "Enable Health System",
-			option = "enableHealthSystem",
-			type = "boolean",
-			tooltip = "Activates special health systems.",
 		},
 		{
 			label = "Treasure Dropped on Hit",
@@ -375,14 +400,6 @@ local menu_options = {
 			"Setting this less than 100 labels you as a certified pussy.",
 			"Set it to a comically high number instead. For \"the funny.\"",
 			"Anyways this setting is overruled by the server."},
-		},
-		{
-			label = "Treasure Counts as Score",
-			option = "treasureScore",
-			type = "boolean",
-			serversetting = true,
-			tooltip = {"Determines if total treasure counts toward the end scoring.",
-			"This setting can be overruled by the server."},
 		},
 	},
 	{
@@ -453,6 +470,42 @@ local menu_options = {
 			option = "instantWallKick",
 			type = "boolean",
 			tooltip = "Removes sliding before a wall kick.",
+		},
+	},
+	{
+		header = "Scoring System Stuff",
+		tooltip = "Settings for changing how scoring is done.",
+		{
+			label = "Treasure Counts as Score",
+			option = "treasureScore",
+			type = "boolean",
+			serversetting = true,
+			tooltip = {"Determines if total treasure counts toward the end scoring.",
+			"This setting can be overruled by the server."},
+		},
+		{
+			label = "RINGS: Use SA1 Scoring",
+			option = "ringsSA1Score",
+			type = "boolean",
+			serversetting = true,
+			tooltip = {"Determines if scoring should use SA1's logic for *ring counts.*",
+			"This setting can be overruled by the server."},
+		},
+		{
+			label = "TIME: Use SA1 Scoring",
+			option = "timeSA1Score",
+			type = "boolean",
+			serversetting = true,
+			tooltip = {"Determines if scoring should use SA1's logic for *time taken.*",
+			"This setting can be overruled by the server."},
+		},
+		{
+			label = "ENEMIES: Use SA1 Scoring",
+			option = "enemiesSA1Score",
+			type = "boolean",
+			serversetting = true,
+			tooltip = {"Determines if scoring should use SA1's logic for *enemy score.*",
+			"This setting can be overruled by the server."},
 		},
 	},
 	{
@@ -546,8 +599,8 @@ local menu_options = {
 	},
 }
 
--- Preprocess menu_options to turn implications into their true value
-for _, page in ipairs(menu_options) do
+-- Preprocess kombi.menu_options to turn implications into their true value
+for _, page in ipairs(kombi.menu_options) do
 		for _, option in ipairs(page) do
 		-- VSCode is tricking itself into believing "option" is a string somehow!!
 		-- Great fun for all
@@ -592,7 +645,6 @@ if isdedicatedserver then
 	local toLoad = loadOptions()
 
 	print("Checking settings...")
-	print(toLoad)
 	printTable(toLoad)
 
 	if not toLoad or next(toLoad) == nil then
@@ -602,7 +654,6 @@ if isdedicatedserver then
 	dedicatedServerVars = toLoad
 
 	print("Checking settings...")
-	print(toLoad)
 	printTable(toLoad)
 end
 
@@ -613,7 +664,7 @@ end)
 rawset(_G, "K_GetSetting", function(player, setting)
 	-- Determine if this setting should be read from the host's settings.
 	local useServer = false
-	for _, page in ipairs(menu_options) do
+	for _, page in ipairs(kombi.menu_options) do
 		for _, option in ipairs(page) do
 			if option.option == setting and option.serversetting then
 				useServer = true
@@ -639,10 +690,21 @@ rawset(_G, "K_GetSetting", function(player, setting)
 			error("Bad argument #1 to 'K_GetSetting' (PLAYER_T* expected, got " ..
 				(type(player) == "userdata" and userdataType(player) or type(player)) .. ")", 2)
 		end
+		if not player.kombioptions then
+			if multiplayer then
+				print("TODO: NETSAFE ON-DEMAND OPTION LOADING!")
+			else
+				player.kombioptions = loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
+			end
+		end
+
 		opts = player.kombioptions
 	end
 
-	local value = opts and opts[setting] or defaultKombiOptions[setting] or 0
+	local value = opts and opts[setting]
+	if value == nil then
+		value = defaultKombiOptions[setting] or 0
+	end
 	if type(value) == "table" then
 		-- Use skin if we have a player and a mo
 		local skin = (player and player.mo and player.mo.skin)
@@ -664,6 +726,7 @@ local interpolatedOffset = 0
 local tooltip_interpolatedOffset = 164*FRACUNIT -- Resting 1-line == 164*FRACUNIT
 local previous_tooltip_line_count = nil
 local menutype = 0
+local tooltipPush = 0
 
 local function renderPage(v, player)
 	-- The current page (active for options) is stored here.
@@ -673,7 +736,7 @@ local function renderPage(v, player)
 		cursorIndex = 1
 	end
 
-	local data = menu_options[page]
+	local data = kombi.menu_options[page]
 	local isOptions = not data.isBio
 
 	local line_height = 10
@@ -723,15 +786,25 @@ local function renderPage(v, player)
 	end
 	tooltip_height = tooltip_height + tooltip_padding
 
-	local max_offset = menu_height - viewport_height + tooltip_height + line_height / 2
+	-- local max_offset = menu_height - viewport_height + tooltip_height + line_height / 2
+
 	local desired_offset = ((cursorIndex or 1) - 1) * index_height - (viewport_height / 2 - index_height / 2)
 	local interpolation_divisor = 4
+
+	local desiredTooltipPush = tooltip_height + line_height / 2
+	local tooltipPushDiff = desiredTooltipPush - tooltipPush
+	tooltipPush = tooltipPush + tooltipPushDiff / interpolation_divisor
+
+	local max_offset = menu_height - viewport_height + tooltipPush
 
 	local currentOffset = interpolatedOffset
 	local diff = min(desired_offset, max_offset) - currentOffset
 	local newOffset = currentOffset + diff / interpolation_divisor
 	local offset = max(0, min(newOffset, max_offset))
+	-- interpolatedOffset = newOffset
+
 	interpolatedOffset = newOffset
+	interpolatedOffset = max(0, min(interpolatedOffset, max_offset))
 
 	local tooltip_scroll_max = (tooltip_y - tooltip_height) * FRACUNIT
 	local currentTooltipOffset = tooltip_interpolatedOffset
@@ -764,7 +837,7 @@ local function renderPage(v, player)
 					current_value = server.kombioptions and server.kombioptions[item.option]
 					color = V_GRAYMAP
 				elseif item.serversetting and isdedicatedserver then
-					current_value = dedicatedServerVars and server.kombioptions[item.option]
+					current_value = dedicatedServerVars and dedicatedServerVars[item.option]
 					color = V_GRAYMAP
 				end
 
@@ -828,12 +901,12 @@ local function renderPage(v, player)
 	local nextWidth = v.stringWidth(nextText, V_ALLOWLOWERCASE, "thin")
 
 	-- Build list of page names and calculate total width.
-	for i = 1, #menu_options do
-		local name = menu_options[i].header or ("Page " .. i)
+	for i = 1, #kombi.menu_options do
+		local name = kombi.menu_options[i].header or ("Page " .. i)
 		pageNames[i] = name
 		local width = v.stringWidth(name, V_ALLOWLOWERCASE, "thin")
 		totalWidth = totalWidth + width
-		if i < #menu_options then
+		if i < #kombi.menu_options then
 			totalWidth = totalWidth + spacing
 		end
 	end
@@ -887,7 +960,7 @@ local function renderPage(v, player)
 	else
 		-- Cursor is on the page row, check individual conditions
 		prevColor = (page <= 1) and V_GRAYMAP or 0 -- Gray when at first page, else white
-		nextColor = (page >= #menu_options) and V_GRAYMAP or 0 -- Gray when at last page, else white
+		nextColor = (page >= #kombi.menu_options) and V_GRAYMAP or 0 -- Gray when at last page, else white
 	end
 
 	v.drawFill(306-nextWidth, page_drawer_y, 1000, 8, 254 | V_SNAPTOTOP)
@@ -935,8 +1008,40 @@ end, "game")
 
 addHook("PlayerThink", function(player)
 	if player.inkombimenu then
+		if hud.enabled("lives") then
+			player.kombi.livesEnabled = true
+			hud.disable("lives")
+		end
+		if hud.enabled("rings") then
+			player.kombi.ringsEnabled = true
+			hud.disable("rings")
+		end
+		if hud.enabled("score") then
+			player.kombi.scoreEnabled = true
+			hud.disable("score")
+		end
+		if hud.enabled("time") then
+			player.kombi.timeEnabled = true
+			hud.disable("time")
+		end
 		player.kombimenutimer = ($ or 0) + 1
 	else
+		if not hud.enabled("lives") and player.kombi.livesEnabled then
+			player.kombi.livesEnabled = false
+			hud.enable("lives")
+		end
+		if not hud.enabled("rings") and player.kombi.ringsEnabled then
+			player.kombi.ringsEnabled = false
+			hud.enable("rings")
+		end
+		if not hud.enabled("score") and player.kombi.scoreEnabled then
+			player.kombi.scoreEnabled = false
+			hud.enable("score")
+		end
+		if not hud.enabled("time") and player.kombi.timeEnabled then
+			player.kombi.timeEnabled = false
+			hud.enable("time")
+		end
 		player.kombimenutimer = nil
 	end
 end)
@@ -977,7 +1082,7 @@ COM_AddCommand("k_setoption", function(player, ...)
 	-- If no arguments, list available options
 	if #args == 0 then
 		CONS_Printf(player, "Available Kombi options:")
-		for pageIndex, page in ipairs(menu_options) do
+		for pageIndex, page in ipairs(kombi.menu_options) do
 			local header = page.header or ("Page " .. pageIndex)
 			CONS_Printf(player, "=== " .. header .. " ===")
 			for _, option in ipairs(page) do
@@ -1005,9 +1110,9 @@ COM_AddCommand("k_setoption", function(player, ...)
 	local valueArg = args[2]
 	if not (optionName and valueArg) then return end
 
-	-- Find the option in menu_options
+	-- Find the option in kombi.menu_options
 	local foundOption
-	for _, page in ipairs(menu_options) do
+	for _, page in ipairs(kombi.menu_options) do
 		for _, option in ipairs(page) do
 			if option.option and option.option:lower() == optionName:lower() then
 				foundOption = option
@@ -1070,11 +1175,10 @@ COM_AddCommand("k_setoption", function(player, ...)
 
 	-- Apply to this player's kombioptions
 	if not player.kombioptions then
-		if player == consoleplayer then
-			player.kombioptions = loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
+		if multiplayer then
+			print("TODO: NETSAFE ON-DEMAND OPTION LOADING!")
 		else
-			player.kombioptions = {}
-			for k,v in pairs(defaultKombiOptions) do player.kombioptions[k] = v end
+			player.kombioptions = loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
 		end
 	end
 
@@ -1112,7 +1216,7 @@ addHook("PreThinkFrame", function()
 		player.kombimenucursors = player.kombimenucursors or {}
 		player.kombimenucursors[page] = player.kombimenucursors[page] or 0
 
-		local optionsForPage = menu_options[page]
+		local optionsForPage = kombi.menu_options[page]
 		if not optionsForPage then return end
 
 		if input > 25 and player.old_forwardmove <= 25 then
@@ -1137,7 +1241,7 @@ addHook("PreThinkFrame", function()
 		if cursorIndex == 0 then
 			if sideinput > 25 and player.old_sidemove <= 25 then
 				local newPage = page + 1
-				if menu_options[newPage] then
+				if kombi.menu_options[newPage] then
 					player.kombimenupage = newPage
 					player.kombimenucursors[newPage] = 0
 					if sasounds then
@@ -1148,7 +1252,7 @@ addHook("PreThinkFrame", function()
 				end
 			elseif sideinput < -25 and player.old_sidemove >= -25 then
 				local newPage = page - 1
-				if newPage >= 1 and menu_options[newPage] then
+				if newPage >= 1 and kombi.menu_options[newPage] then
 					player.kombimenupage = newPage
 					player.kombimenucursors[newPage] = 0
 					if sasounds then
@@ -1254,7 +1358,7 @@ COM_AddCommand("k_cmdoptionset", function(player, ...)
 	-- If no arguments, list available options grouped by page.
 	if #args == 0 then
 		CONS_Printf(server, "Listing available options:")
-		for pageIndex, page in ipairs(menu_options) do
+		for pageIndex, page in ipairs(kombi.menu_options) do
 			local header = page.header or ("Page " .. pageIndex)
 			CONS_Printf(server, "=== " .. header .. " ===")
 			for _, option in ipairs(page) do
@@ -1268,7 +1372,7 @@ COM_AddCommand("k_cmdoptionset", function(player, ...)
 						end
 						optionLine = optionLine .. table.concat(choicesList, ", ") .. "]"
 					elseif option.type == "integer" then
-						optionLine = optionLine .. " [Integer: " .. (option.min != nil and option.min or "-") .. " to " .. (option.max != nil and option.max or "-") .. "]"
+						optionLine = optionLine .. " [Integer: " .. (option.min ~= nil and option.min or "-") .. " to " .. (option.max ~= nil and option.max or "-") .. "]"
 					end
 					CONS_Printf(server, optionLine)
 				end
@@ -1286,9 +1390,9 @@ COM_AddCommand("k_cmdoptionset", function(player, ...)
 		return
 	end
 
-	-- Find the matching option in the menu_options table.
+	-- Find the matching option in the kombi.menu_options table.
 	local foundOption = nil
-	for _, page in ipairs(menu_options) do
+	for _, page in ipairs(kombi.menu_options) do
 		for _, option in ipairs(page) do
 			if option.option and option.option:lower() == optionName:lower() then
 				foundOption = option

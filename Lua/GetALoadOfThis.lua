@@ -7,6 +7,7 @@ local function FreeSlotAndCaption(...)
 			local slotID = freeslot(slotName)
 			if caption then
 				sfxinfo[slotID].caption = caption
+				sfxinfo[slotID].flags = SF_X2AWAYSOUND|SF_X4AWAYSOUND--|SF_X8AWAYSOUND
 			end
 		end
 	end
@@ -25,17 +26,16 @@ FreeSlotAndCaption(
 )
 
 addHook("MobjThinker", function(mobj)
-	print(mobj.state)
-	if mobj.state == S_EGGMOBILE_LATK1 or mobj.state == S_EGGMOBILE_RATK2
-		if not mobj.gotaloadofthis
+	if mobj.state == S_EGGMOBILE_LATK1 or mobj.state == S_EGGMOBILE_RATK2 then
+		if not mobj.gotaloadofthis then
 			S_StartSound(mobj, sfx_saegg6)
 			mobj.gotaloadofthis = true
 		end
 	else
 		mobj.gotaloadofthis = false
 	end
-	if mobj.state >= S_EGGMOBILE_PANIC1 and mobj.state <= S_EGGMOBILE_PANIC15
-		if not mobj.gotanotherloadofthis
+	if mobj.state >= S_EGGMOBILE_PANIC1 and mobj.state <= S_EGGMOBILE_PANIC15 then
+		if not mobj.gotanotherloadofthis then
 			S_StartSound(mobj, sfx_saegg3)
 			mobj.gotanotherloadofthis = true
 		end
@@ -49,6 +49,10 @@ addHook("MobjDamage", function(target)
 	S_StartSound(target, sfx_saegg4)
 end, MT_EGGMOBILE)
 
+addHook("BossDeath", function(mobj)
+	S_StartSound(mobj,   sfx_saegg8)
+end, MT_EGGMOBILE)
+
 addHook("MobjDamage", function(target)
 	if target.health == 1 then return end
 	S_StartSound(target, sfx_saegg4)
@@ -59,11 +63,31 @@ addHook("MobjDamage", function(target)
 	S_StartSound(target, sfx_saegg4)
 end, MT_EGGMOBILE3)
 
+addHook("MobjThinker", function(mobj)
+	if leveltime == 4 then
+		S_StartSound(mobj, sfx_saegg1)
+	end
+	mobj.pinch = $ or 0
+	if mobj.movedir == 4 then
+		if not mobj.wasnouse then
+			S_StartSound(mobj, sfx_saegg0)
+			mobj.wasnouse = true
+		end
+	end
+	if mobj.state == S_EGGMOBILE4_RAISE1 
+		and not mobj.couldntbelievethis then
+		S_StartSound(mobj, sfx_saegg7)
+		mobj.couldntbelievethis = true
+	elseif mobj.state != S_EGGMOBILE4_RAISE1 then
+		mobj.couldntbelievethis = false
+	end
+end, MT_EGGMOBILE4)
+
 addHook("MobjDamage", function(target)
 	if target.health == 1 then return end
 	S_StartSound(target, sfx_saegg4)
 end, MT_EGGMOBILE4)
 
 addHook("BossDeath", function(mobj)
-	S_StartSound(mobj,   sfx_saegg8)
-end, MT_EGGMOBILE)
+	S_StartSound(mobj,   sfx_saegg7)
+end, MT_EGGMOBILE4)

@@ -5,9 +5,11 @@ freeslot("S_PLAY_SLAM","S_PLAY_SPINJUMP","S_FLUDDWATER","MT_FLUDDWATER","SPR2_SL
 "sfx_m64unh","sfx_m64doh","sfx_m64oof",
 "sfx_kmbip0","sfx_kmbip1",
 "sfx_wlslid","sfx_wlroll",
-"sfx_sas3k")
+"sfx_sas3k",
+"sfx_sakgli", "sfx_sakgls")
 
 local newindexcache = {}
+
 
 local baseKombi = {
 	walljump = false,
@@ -50,6 +52,11 @@ local baseKombi = {
 		y = 0,
 		scale = FRACUNIT,
 		onscreen = true
+	},
+	drowning = {
+		underwatertime = 0,
+		nextgasp = 0,
+		gasps = 0,
 	},
 	speedcap = false,
 	health = 8,
@@ -111,12 +118,13 @@ states[S_PLAY_SPINJUMP] = {
 	nextstate = S_PLAY_SPINJUMP,
 }
 
+---@param player player_t
 addHook("PlayerSpawn", function(player)
 	player.slamstate = 0
 	player.spinangle = 0
 	player.instad = false
 	player.spinjumping = false
-	
+
 	-- player.kombi should ALWAYS exist past this point
 	if not player.kombi then
 		if kombi.charDefs[player.mo.skin] and player.lives == 3 then
@@ -127,6 +135,7 @@ addHook("PlayerSpawn", function(player)
 	setmetatable(player.kombi, {
 		__index = baseKombi
 	})
+	player.kombi.didVoice = false
 
 	local charDef       = kombi.charDefs[player.mo.skin]
 	if not charDef then return end
@@ -135,13 +144,19 @@ addHook("PlayerSpawn", function(player)
 	local miniHeartInit = initFuncs.minihearts
 	local maxHealthInit = initFuncs.maxhealth
 	local healthInit    = initFuncs.health
-	player.kombi.minihearts = type(miniHeartInit) == "function" and miniHeartInit(player) or miniHeartInit
+	print(type(miniHeartInit))
+	if type(miniHeartInit) == "function" then
+		player.kombi.minihearts =  miniHeartInit(player)
+	else
+		player.kombi.minihearts = miniHeartInit
+	end
 	player.kombi.maxhealth = type(maxHealthInit) == "function" and maxHealthInit(player) or maxHealthInit
 	player.kombi.health = type(healthInit) == "function" and healthInit(player) or healthInit
 
 	player.kombi.portalexiting = false
 end)
 
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 	if not player.kombi then return end
@@ -166,8 +181,6 @@ addHook("PlayerThink", function(player)
 	end
 end)
 
-local spinangle = 0
-
 sfxinfo[sfx_swsjmp].caption = 'Spinjump'
 sfxinfo[sfx_kmspin].caption = 'Boosted Spinjump'
 sfxinfo[sfx_kmwkik].caption = 'Wallkick'
@@ -177,6 +190,7 @@ sfxinfo[sfx_m64oof].caption = "Oof!"
 sfxinfo[sfx_kmbip0].caption = "Eh..!"
 sfxinfo[sfx_kmbip1].caption = "Hup!"
 
+---@param player player_t
 addHook("AbilitySpecial", function(player)
 	if not (player.valid and player.realmo and player.realmo.valid) then return end
 	if (player.pflags & PF_THOKKED) then return end
@@ -215,25 +229,36 @@ addHook("AbilitySpecial", function(player)
 		if not player.kombimm then return end
 		player.kombimm.hovering = true
 	end
+
+	if player.realmo.skin == "stryke" then
+		if player.kombi.antiglideclock > 0 then
+			return true
+		end
+		S_StartSound(player.mo, sfx_sakgls)
+		S_StartSound(player.mo, sfx_sakgli)
+	end
 end)
 
 local maxaerialspin = 2*TICRATE
 
+---@param player player_t
+---@return boolean|nil
 addHook("SpinSpecial", function(player)
-	if player.realmo.skin == "tynker" and player.kombi.sms.waterVal > 0 and not player.kombidontusefludd
+	local mo = player.mo
+	if player.realmo.skin == "tynker" and player.kombi.sms.waterVal > 0 and not player.kombidontusefludd then
 		player.kombi.sms.waterObj = P_SpawnMobjFromMobj(player.realmo, 0, 0, player.mo.height*2, MT_FLUDDWATER)
 		player.kombi.sms.waterObj.fuse = 35  -- speed should ALWAYS be 36*FRACUNIT
 		player.kombi.sms.waterVal = $ - (1*FRACUNIT/6)
 		player.kombi.sms.waterObj.target = player.mo
-		if not player.kombigrounded
-			if player.realmo.momz <= FRACUNIT*2
+		if not player.kombigrounded then
+			if player.realmo.momz <= FRACUNIT*2 then
 				P_SetObjectMomZ(player.realmo, FRACUNIT*2, player.realmo.momz <= FRACUNIT*2)
 			end
 			P_SetObjectMomZ(player.kombi.sms.waterObj, -36*FRACUNIT, false)
-		elseif player.speed < 5*FRACUNIT
+		elseif player.speed < 5*FRACUNIT then
 			player.pflags = $|PF_FULLSTASIS
 			player.kombi.sms.rocketCharge = ($ or 0)+1
-			if player.kombi.sms.rocketCharge >= TICRATE
+			if player.kombi.sms.rocketCharge >= TICRATE then
 				P_SetObjectMomZ(player.realmo, FRACUNIT*45, false)
 				player.kombi.sms.FLUDDUnusable = true
 				player.kombi.sms.rocketCharge = nil
@@ -244,10 +269,10 @@ addHook("SpinSpecial", function(player)
 		end
 		return true
 	end
-	if player.realmo.skin == "stryke"
+	if player.realmo.skin == "stryke" then
 		return true -- don't do the thing we specifically told you to do seconds earlier because we're evil actually (pull this stunt to add basic foxBot compat)
 	end
-	if player.realmo.skin == "bionik" and ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) and player.kombimm and not player.kombimm.sliding
+	if player.realmo.skin == "bionik" and ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) and player.kombimm and not player.kombimm.sliding then
 		S_StartSound(player.mo, sfx_s3k98)
 		S_StartSound(player.mo, sfx_thok)
 		P_Thrust(player.mo, player.mo.angle, 5*FRACUNIT)
@@ -256,8 +281,8 @@ addHook("SpinSpecial", function(player)
 		player.kombimm.sliding = true
 		return true
 	end
-	if player.realmo.skin == "kombi" and not ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) and not player.kombi.bouncedelay
-		if (player.lastbuttons & BT_SPIN) return end
+	if player.realmo.skin == "kombi" and not ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) and not player.kombi.bouncedelay then
+		if (player.lastbuttons & BT_SPIN) then return end
 		P_SetObjectMomZ(player.realmo, -30*FRACUNIT, false)
 		S_StartSound(mo, sfx_thok)
 		player.kombi.bouncedelay = INT32_MAX
@@ -270,9 +295,10 @@ local slideStates = {
 	S_BIONIK_SLIDE = true,
 }
 local slideSpeedLimit = FRACUNIT*5
-rawset(_G, "maxHoverTime", 5*TICRATE)
+kombi.maxHoverTime = 5*TICRATE
 
 -- Bionik-specific thinker
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 	if player.mo.skin != "bionik" then return end
@@ -291,7 +317,7 @@ addHook("PlayerThink", function(player)
 	-- You can hover for ~5 seconds, if you attempt to hover past that, you overheat and lose altitude.
 	if mm.hovering and (player.cmd.buttons & BT_JUMP) and not onground then
 		if mm.hovertime == nil then
-			mm.hovertime = maxHoverTime
+			mm.hovertime = kombi.maxHoverTime
 		end
 		mm.hovertime = ($ or 1) - 1
 		local potentialmomz
@@ -325,9 +351,9 @@ addHook("PlayerThink", function(player)
 			end
 		end
 		if mm.hovertime == nil then
-			mm.hovertime = maxHoverTime
+			mm.hovertime = kombi.maxHoverTime
 		end
-		if mm.hovertime < maxHoverTime
+		if mm.hovertime < kombi.maxHoverTime then
 			if not mm.overheated then
 				if onground or (leveltime % 2 == 0) then
 					mm.hovertime = $ + 1
@@ -339,12 +365,12 @@ addHook("PlayerThink", function(player)
 			end
 		end
 
-		if mm.overheated and mm.hovertime >= maxHoverTime/4
+		if mm.overheated and mm.hovertime >= kombi.maxHoverTime/4 then
 			mm.overheated = false
 		end
 	end
 
-	if mm.overheated and (leveltime % (8 * (mm.hovertime == 0 and 1 or 2)) == 0)
+	if mm.overheated and (leveltime % (8 * (mm.hovertime == 0 and 1 or 2)) == 0) then
 		local exp = P_SpawnMobjFromMobj(mo, 0, 0, 0, MT_BOSSEXPLODE)
 		S_StartSound(mo, sfx_s1c4)
 		exp.dispoffset = 100
@@ -385,39 +411,76 @@ addHook("PlayerThink", function(player)
 		mm.sliding = false
 	end
 
-	if mm.sliding
+	if mm.sliding then
 		player.powers[pw_strong] = $|STR_SPIKE
 		mm.unslide = false
-	elseif not mm.unslide
+	elseif not mm.unslide then
 		player.powers[pw_strong] = $&~STR_SPIKE
 		mm.unslide = true
 	end
 end)
 
+---@param player player_t
 addHook("PlayerCanEnterSpinGaps", function(player)
-	if player.mo.kombislopetimer and player.mo.kombislopetimer >= 10
+	if player.mo.kombislopetimer and player.mo.kombislopetimer >= 10 then
 		return true
 	end
 end)
 
-/*
-player.mo.angle = player.wl2slopeangle
-player.mo.kombislopetimer = ($ or 0)+1
-player.currentzdelta = player.mo.standingslope.zdelta
-player.kombislopespeed = FixedMul(abs(player.currentzdelta),cos(player.mo.angle-slopeang))*48
-P_InstaThrust(player.mo,player.mo.angle,player.kombislopespeed)
-*/
+---@param player player_t
+addHook("PlayerThink", function(player)
+	if not player.mo then return end
+	if player.mo.skin != "stryke" then return end
 
-rawset(_G, "kombiwhocanslide", { -- Characters who get to utilize the environment
-	["kombi"] = BT_CUSTOM2,
-	["avaryce"] = BT_CUSTOM2,
-	-- ["shayde"] = BT_SPIN,
-})
+	player.kombi.antiglideclock = ($ or 1) - 1
 
+	local isFlipped = P_MobjFlip(player.mo) < 1
+
+	if (player.pflags & PF_GLIDING) then
+		local minMomZ = FixedMul(-2*FRACUNIT, player.mo.scale)
+
+		if player.mo.momz*P_MobjFlip(player.mo) < minMomZ then
+			P_SetObjectMomZ(player.mo, minMomZ)
+		end
+
+		if not S_SoundPlaying(player.mo, sfx_sakgli) then
+			S_StartSound(player.mo, sfx_sakgli)
+		end
+
+		if not (player.cmd.buttons & BT_JUMP)
+		then
+			player.pflags = $ & ~(PF_GLIDING|PF_THOKKED)
+			player.mo.state = S_PLAY_ROLL
+			player.kombi.antiglideclock = 25
+			S_StopSoundByID(player.mo, sfx_sakgli)
+		end
+
+		if ((not isFlipped and player.mo.z == player.mo.floorz)
+		or (isFlipped and player.mo.z + player.mo.height == player.mo.ceilingz))
+		then
+			player.skidtime = 0
+			player.pflags = $ & ~(PF_GLIDING|PF_JUMPED|PF_NOJUMPDAMAGE)
+			if player.speed == player.runspeed then
+				player.mo.state = S_PLAY_RUN
+			elseif abs(player.speed) > 0 then
+				player.mo.state = S_PLAY_WALK
+			else
+				player.mo.state = S_PLAY_STND
+			end
+			S_StopSoundByID(player.mo, sfx_s3k7e)
+			S_StopSoundByID(player.mo, sfx_sakgli)
+		end
+	else
+		S_StopSoundByID(player.mo, sfx_sakgli)
+	end
+end)
+
+---@param thing mobj_t
+---@param tmthing mobj_t
 local function setsloperoll(thing,tmthing)
-	if tmthing.type == MT_PLAYER
-		if tmthing.z + tmthing.height > thing.z and tmthing.z < thing.z + thing.height -- are we *actually* touching this, or is the game pulling our leg? Please god why does the game have to do this to me
-			tmthing.player.kombislopespeed = 5*thing.info.damage/6
+	if tmthing.type == MT_PLAYER then
+		if tmthing.z + tmthing.height > thing.z and tmthing.z < thing.z + thing.height then -- are we *actually* touching this, or is the game pulling our leg? Please god why does the game have to do this to me
+			tmthing.player.kombi.slopespeed = 5*thing.info.damage/6
 		end
 	end
 end
@@ -435,7 +498,7 @@ local function P_SmokeRing(player, rings, cmomz, spawncenter)
 		ringburst.angle = kombiburstang
 		ringburst.fuse = 1*TICRATE
 		ringburst.momx = FixedMul(cos(ringburst.angle),FixedMul(FixedMul(2*FRACUNIT, FRACUNIT + FixedDiv(player.losstime<<FRACBITS, 10*TICRATE<<FRACBITS)), player.mo.scale))
-		if not (twodlevel or (player.mo.flags2 & MF2_TWOD))
+		if not (twodlevel or (player.mo.flags2 & MF2_TWOD)) then
 			ringburst.momy = FixedMul(sin(ringburst.angle),FixedMul(FixedMul(2*FRACUNIT, FRACUNIT + FixedDiv(player.losstime<<FRACBITS, 10*TICRATE<<FRACBITS)), player.mo.scale))
 		end
 		ringburst.momz = cmomz or 0
@@ -467,10 +530,11 @@ local function setTwirlStatus(player, hForce, vForce, springAngle)
     end
 end
 
+---@param player player_t
 addHook("PlayerThink", function(player)
-	if not player.mo return end
+	if not player.mo then return end
 	if not kombi.charDefs[player.mo.skin] then return end
-	if player.mo.skin == "tynker" and not (player.cmd.buttons & BT_SPIN)
+	if player.mo.skin == "tynker" and not (player.cmd.buttons & BT_SPIN) then
 		player.kombi.sms.rocketCharge = nil
 		player.kombi.sms.FLUDDUnusable = nil
 	end
@@ -486,15 +550,15 @@ addHook("PlayerThink", function(player)
 		setTwirlStatus(player, mobjinfo[MT_GOLF].damage, mobjinfo[MT_GOLF].mass, player.kombi.letsgogolfing.angle)
 		player.kombi.letsgogolfing = nil
 	end
-	if player.kombispringtwirl
-		if player.mo.state != S_PLAY_SPRING
+	if player.kombispringtwirl then
+		if player.mo.state != S_PLAY_SPRING then
 			player.kombispringtwirl = nil
 			player.kombitwirlangle = nil
 			player.springangle = nil
 			player.mo.pitch = 0
 			player.kombi.pitch = 0
 		return end
-		if player.drawangle != player.kombitwirlangle and player.springangle == nil -- SPECIFICALLY nil.
+		if player.drawangle != player.kombitwirlangle and player.springangle == nil then -- SPECIFICALLY nil.
 			player.springangle = player.drawangle
 			player.mo.dashangle = player.springangle
 		end
@@ -528,13 +592,14 @@ local dontswitch = {
 }
 
 -- Ground and Jump State
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 
 	if P_IsObjectOnGround(player.realmo) then
 		player.spinjumping = false
 		player.instad = false
-		player.kombigrounded = true
+		player.kombi.grounded = true
 	else
 		if kombi.charDefs[player.mo.skin] then
 			if not (player.pflags & PF_JUMPED) and not player.powers[pw_carry] then
@@ -551,21 +616,12 @@ addHook("PlayerThink", function(player)
 				end
 			end
 		end
-		player.kombigrounded = false
-	end
-end)
-
--- Glide Correction for Stryke
-addHook("PlayerThink", function(player)
-	if not player.mo then return end
-	if player.mo.skin == "stryke" and player.mo.state == S_PLAY_GLIDE and player.skidtime then
-		player.skidtime = -1
-		player.glidetime = -1
-		player.mo.state = S_PLAY_WALK
+		player.kombi.grounded = false
 	end
 end)
 
 -- Run-on-Water Flag Setup
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 	if not kombi.charDefs[player.mo.skin] then return end
@@ -580,19 +636,21 @@ addHook("PlayerThink", function(player)
 end)
 
 -- SMW Item Use
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
-	local xtraflag = kombiSMWItems[player.kombismwpowerupstate].allowfirebutton and BT_ATTACK or 0
-	if kombiwhogetswl4stuff[player.mo.skin] == "smw" and (player.cmd.buttons & (BT_CUSTOM2|xtraflag)) and
-		 K_GetSetting(player, "enableHealthSystem") and kombiSMWItems[player.kombismwpowerupstate].usefunc then
-		kombiSMWItems[player.kombismwpowerupstate].usefunc(player)
+	local xtraflag = kombiSMWItems[player.kombi.smwpowerupstate].allowfirebutton and BT_ATTACK or 0
+	if kombi.getGameID(player.mo.skin) == "smw" and (player.cmd.buttons & (BT_CUSTOM2|xtraflag)) and
+		 K_GetSetting(player, "enableHealthSystem") and kombiSMWItems[player.kombi.smwpowerupstate].usefunc then
+		kombiSMWItems[player.kombi.smwpowerupstate].usefunc(player)
 	end
 end)
 
+---@param player player_t
 local function K_UseShield(player)
-	if player.mo.skin != "kombi" return end
+	if player.mo.skin != "kombi" then return end
 	local curShield = player.powers[pw_shield] & SH_NOSTACK
-	if curShield == SH_FLAMEAURA
+	if curShield == SH_FLAMEAURA then
 		player.kombicustomshieldabil = maxaerialspin
 		player.realmo.state = S_PLAY_SPINDASH
 		player.drawangle = player.realmo.angle
@@ -603,7 +661,7 @@ local function K_UseShield(player)
 		player.mo.momy = 0
 		player.mo.momz = 0
 		S_StartSound(player.realmo, sfx_spndsh)
-	elseif curShield == SH_ATTRACT
+	elseif curShield == SH_ATTRACT then
 		local myTarget = P_LookForEnemies(player)
 		if myTarget then
 			player.pflags = $|PF_JUMPED
@@ -613,7 +671,7 @@ local function K_UseShield(player)
 			P_SetObjectMomZ(player.realmo, FRACUNIT*53/5)
 		else
 			-- SA1's Targetless Homing Attack
-			P_InstaThrust(player.mo, player.drawangle, player.actionspd*2/3)
+			P_InstaThrust(player.mo, player.mo.angle, player.actionspd*2/3)
 			S_StartSound(player.mo, sfx_thok)
 			player.mo.state = S_PLAY_FALL
 			player.pflags = $|PF_NOJUMPDAMAGE
@@ -621,7 +679,7 @@ local function K_UseShield(player)
 			player.mo.momz = $/2
 			player.kombi.usedShield = true
 		end
-	elseif curShield == SH_WHIRLWIND
+	elseif curShield == SH_WHIRLWIND then
 		player.storemom = FixedHypot(player.mo.momx, player.mo.momy)
 		player.kombicustomshieldabil = TICRATE
 	elseif curShield == SH_ELEMENTAL then
@@ -633,10 +691,17 @@ local function K_UseShield(player)
 		player.kombi.lsdclocks.holdTimer = 999*TICRATE
 		player.kombi.usedShield = true
 	elseif curShield == SH_ARMAGEDDON then
-		-- Vanilla behavior
+		-- Vanilla-ish behavior
 		A_OldRingExplode(player.mo, MT_SONIC3KBOSSEXPLODE)
 		P_BlackOw(player)
+		P_SetObjectMomZ(player.mo, 12*FRACUNIT)
 		player.kombi.usedShield = true
+
+		-- Pseudo-Jump
+		player.kombispringtwirl = true
+		player.kombi.forceHover = true
+		player.kombi.hoverframes = TICRATE
+		player.mo.state = S_PLAY_SPRING
 	elseif curShield & SH_FORCE then
 		-- Vanilla behavior
 		player.mo.momx = 0
@@ -692,6 +757,7 @@ local function K_UseShield(player)
 	return true
 end
 
+---@param mobj mobj_t
 addHook("MobjThinker", function(mobj)
 	local player = mobj.target and mobj.target.player
 	if not player then return end
@@ -704,6 +770,7 @@ addHook("MobjThinker", function(mobj)
 end, MT_PITY_ORB)
 
 -- Shield Ability Handling
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 
@@ -731,13 +798,13 @@ addHook("PlayerThink", function(player)
 			S_StartSound(player.mo, sfx_s3k98)
 			S_StartSound(player.mo, sfx_s3k43)
 			S_StartSound(player.mo, sfx_zoom)
-			local angleDifference = player.kombifirespinangle - player.drawangle
+			local angleDifference = player.kombifirespinangle - player.kombi.inputAngle
 			local penaltyFactor = (angleDifference > ANGLE_90 or angleDifference < ANGLE_270) and FRACUNIT*3 or FRACUNIT
 			local launchDistance = player.storemom + min(player.mindash + (maxaerialspin - player.kombicustomshieldabil) * (2*FRACUNIT/3), player.maxdash)
 			launchDistance = FixedDiv(launchDistance, penaltyFactor)
 			player.storemom = nil
 			player.kombi.usedShield = true
-			P_Thrust(player.realmo, player.drawangle, launchDistance)
+			P_Thrust(player.realmo, player.kombi.inputAngle, launchDistance)
 			player.kombicustomshieldabil = 0
 		end
 
@@ -755,7 +822,7 @@ addHook("PlayerThink", function(player)
 			S_StartSound(player.mo, sfx_s3k98)
 			P_SmokeRing(player, 10, -4*FRACUNIT, true)
 			local launchDistance = min((15*FRACUNIT/4) + ((TICRATE - player.kombicustomshieldabil) * FRACUNIT), player.maxdash)
-			P_Thrust(player.realmo, player.drawangle, player.storemom)
+			P_Thrust(player.realmo, player.kombi.inputAngle, player.storemom)
 			-- We also use this to disable the Spinjump boost that the Whirlwind shield gives us
 			player.kombi.usedShield = true
 			P_SetObjectMomZ(player.realmo, launchDistance)
@@ -772,7 +839,7 @@ addHook("PlayerThink", function(player)
 			S_StartSound(player.mo, sfx_s3k98)
 			P_SmokeRing(player, 10)
 			local launchDistance = min((15*FRACUNIT/4) + ((TICRATE - player.kombicustomshieldabil) * FRACUNIT), player.maxdash)
-			P_Thrust(player.realmo, player.drawangle, player.storemom)
+			P_Thrust(player.realmo, player.kombi.inputAngle, player.storemom)
 			player.kombi.usedShield = true
 			P_SetObjectMomZ(player.realmo, launchDistance)
 			if (TICRATE - player.kombicustomshieldabil) >= 24 then
@@ -790,12 +857,13 @@ addHook("PlayerThink", function(player)
 end)
 
 -- Slope Sliding & Rolling
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 	if player.mo.standingslope and player.mo.standingslope.zdelta then
-		player.kombishouldroll = true
+		player.kombi.shouldroll = true
 			local slopeang = R_PointToAngle2(0, 0, player.mo.standingslope.normal.x, player.mo.standingslope.normal.y)
-			if kombiwhocanslide[player.mo.skin] and (player.cmd.buttons & kombiwhocanslide[player.mo.skin]) then
+			if kombi.getSlideAbility(player.mo.skin) and (player.cmd.buttons & (kombi.getSlideAbility(player.mo.skin) or 0)) then
 				if not player.mo.kombislopetimer then
 					player.wl2slopeangle = slopeang
 					player.mo.kombislopetimer = ($ or 0)+1
@@ -823,10 +891,11 @@ addHook("PlayerThink", function(player)
 end)
 
 -- Slope Roll Processing
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 	if player.mo.kombislopetimer then
-		if not (player.cmd.buttons & kombiwhocanslide[player.mo.skin]) then
+		if not (player.cmd.buttons & (kombi.getSlideAbility(player.mo.skin) or 0)) then
 			player.mo.kombislopetimer = 0
 			player.kombishouldroll = false
 			return
@@ -844,10 +913,10 @@ addHook("PlayerThink", function(player)
 
 			player.mo.angle = player.wl2slopeangle
 			local compzdelta = player.mo.standingslope and abs(player.mo.standingslope.zdelta)*80 or -1
-			if compzdelta > player.kombislopespeed then
-				player.kombislopespeed = compzdelta
+			if compzdelta > player.kombi.slopespeed then
+				player.kombi.slopespeed = compzdelta
 			end
-			P_InstaThrust(player.mo, player.mo.angle, player.kombislopespeed)
+			P_InstaThrust(player.mo, player.mo.angle, player.kombi.slopespeed)
 			player.kombirollsfxtimer = ($ or 0)
 			if player.kombirollsfxtimer % 8 == 0 then
 				S_StartSound(player.realmo, sfx_wlroll)
@@ -858,12 +927,13 @@ addHook("PlayerThink", function(player)
 			end
 			player.powers[pw_strong] = STR_BUST|STR_ATTACK
 		end
-	elseif kombiwhogetswl4stuff[player.mo.skin] and player.realmo.punchtime and player.realmo.punchtime <= 0 then
+	elseif kombi.getGameID(player.mo.skin) and player.realmo.punchtime and player.realmo.punchtime <= 0 then
 		-- player.powers[pw_strong] = 0
 	end
 end)
 
 -- Underwater and Sunshine Water Control
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if player.realmo.skin == "tynker" and (player.realmo.eflags & MFE_UNDERWATER) and player.kombi.sms.waterVal < 100*FRACUNIT then
 		player.kombi.sms.waterVal = $+FRACUNIT
@@ -874,6 +944,7 @@ addHook("PlayerThink", function(player)
 end)
 
 -- Slam and Shield Flag Adjustments
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 	if not kombi.charDefs[player.mo.skin] then return end
@@ -891,7 +962,7 @@ addHook("PlayerThink", function(player)
 		player.charflags = $|SF_NOSHIELDABILITY
 	else
 		if player.mo and (player.mo.skin == "avaryce" or not (player.mo.kombislopetimer and player.mo.kombislopetimer < 11)) then
-			if kombiwhogetswl4stuff[player.mo.skin] and not player.kombislopepowersdisabled then
+			if kombi.getGameID(player.mo.skin) and not player.kombislopepowersdisabled then
 				player.powers[pw_strong] = 0
 				player.kombislopepowersdisabled = true
 			end
@@ -920,6 +991,7 @@ local maxZVel = 20 * FRACUNIT
 local maxPreBoost = FixedMul(maxZVel, FixedDiv(780 * FRACUNIT, 457 * FRACUNIT))
 
 -- Pushing and Water Handling
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 	if not kombi.charDefs[player.mo.skin] then return end
@@ -959,8 +1031,8 @@ addHook("PlayerThink", function(player)
 		player.mo.kombislopetimer = 0
 	end
 
-	if player.kombishouldroll and not (player.mo.kombislopetimer or (player.mo.standingslope and player.mo.standingslope.zdelta)) then
-		player.kombishouldroll = false
+	if player.kombi.shouldroll and not (player.mo.kombislopetimer or (player.mo.standingslope and player.mo.standingslope.zdelta)) then
+		player.kombi.shouldroll = false
 	end
 end)
 
@@ -1033,6 +1105,7 @@ local function K_ShouldHomeIn(mo)
 end
 
 -- Squash & Stretch Effects, Spin Ability, And Kombi's Dynamic JUMP Ability
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 	if player.kombi.silverhornsprung then
@@ -1041,7 +1114,7 @@ addHook("PlayerThink", function(player)
 	if (player.mo.eflags & MFE_JUSTHITFLOOR) and player.playerstate ~= PST_DEAD then
 		player.kombisquashclock = kombigroundhittimer
 		player.kombi.usedShield = false
-		if kombiwhogetswl4stuff[player.mo.skin] then
+		if kombi.getGameID(player.mo.skin) then
 			S_StartSound(nil, sfx_kmland, player)
 		end
 	else
@@ -1058,14 +1131,14 @@ addHook("PlayerThink", function(player)
 
 	if player.superbouncewindow then player.superbouncewindow = $ - 1 end
 
-	if player.kombigrounded then
+	if player.kombi.grounded then
 		player.kombi.bouncedelay = min(4, ($ or 0))
 		if player.kombi.spinabil == "rico" then
 			player.powers[pw_strong] = $&~(STR_FLOOR|STR_ANIM)
-			if player.hyper and player.hyper.capable and player.powers[pw_super]
+			if player.hyper and player.hyper.capable and player.powers[pw_super] then
 				player.hyper.downthokboostclock = TICRATE / 5
 			end
-			player.superbouncewindow = TICRATE/6
+			player.superbouncewindow = TICRATE*3/12
 			player.kombi.spinabil = nil
 			player.kombi.dtbounces = ($ or 0) + 1
 			local reboundMomZ = min(FRACUNIT*14, player.kombi.dtbounces*FRACUNIT*8/3 + 6*FRACUNIT)
@@ -1122,12 +1195,16 @@ addHook("PlayerThink", function(player)
 	end
 	if P_LookForEnemies(player, true) and K_ShouldHomeIn(player.mo) then
 		player.charability = CA_HOMINGTHOK
-		defineButtonHint(player, "jump", "Homing Attack")
+		if player == displayplayer then
+			defineButtonHint(player, "jump", "Homing Attack")
+		end
 	else
 		player.charability = CA_DOUBLEJUMP
-		defineButtonHint(player, "jump", "Spinjump")
+		if player == displayplayer then
+			defineButtonHint(player, "jump", "Spinjump")
+		end
 	end
-	if player.mo.skin == "kombi"
+	if player.mo.skin == "kombi" then
 		if Silverhorn and player.mo.target and player.mo.target.type == MT_MINDSCAPE_BLOB1 then -- Enhance homing attack speed for the Mindscape blobs
 			player.actionspd = 120*FRACUNIT
 		else
@@ -1138,20 +1215,22 @@ addHook("PlayerThink", function(player)
 		player.spinangle = ($ or 0) + FixedAngle(60*FRACUNIT)
 		player.drawangle = player.spinangle
 	end
-	if (player.pflags & PF_THOKKED)
-		defineButtonHint(player, "jump", "---")
+	if (player.pflags & PF_THOKKED) then
+		if player == displayplayer then
+			defineButtonHint(player, "jump", "---")
+		end
 	end
 end)
 
 addHook("MobjDamage", function(target,inf,src,dmg,dmgtype)
-	if not (target and target.valid) return end
-	if not src return end
-	if not kombiwhogetswl4stuff[src.skin] return end
-	if not ((target.flags & MF_SHOOTABLE) or (target.flags & (MF_ENEMY|MF_BOSS|MF_MONITOR))) return end
+	if not (target and target.valid) then return end
+	if not src then return end
+	if not kombi.getGameID(src.skin) then return end
+	if not ((target.flags & MF_SHOOTABLE) or (target.flags & (MF_ENEMY|MF_BOSS|MF_MONITOR))) then return end
 
-	if not (src and src.valid) return end
-	if not (src.player and src.player.valid) return end
-	if (src.player.pflags & PF_THOKKED)
+	if not (src and src.valid) then return end
+	if not (src.player and src.player.valid) then return end
+	if (src.player.pflags & PF_THOKKED) then
 		src.player.pflags = $&~PF_THOKKED
 	end
 	if src.player.kombi and src.player.kombi.homingtrick then
@@ -1159,10 +1238,11 @@ addHook("MobjDamage", function(target,inf,src,dmg,dmgtype)
 	end
 end)
 
+---@param player player_t
 addHook("JumpSpinSpecial", function(player)
-	if player.kombimode == 1 and player.realmo.skin == "kombi"
-		if not (player.valid and player.realmo and player.realmo.valid) return true end
-			if player.realmo.skin == "kombi" and not player.instad
+	if player.kombi.mode == 1 and player.realmo.skin == "kombi" then
+		if not (player.valid and player.realmo and player.realmo.valid) then return true end
+			if player.realmo.skin == "kombi" and not player.instad then
 
 				player.instad = true
 			end
@@ -1236,10 +1316,11 @@ local function handleWallkick(player)
 	player.kombi.wallkicks = $ + 1
 end
 
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
 	local mo = player.mo
-	if leveltime == TICRATE * 3 and not (player.kmbiwasreminded or K_GetSetting(player, "disableNotifier"))
+	if leveltime == TICRATE * 3 and not (player.kmbiwasreminded or K_GetSetting(player, "disableNotifier")) then
 		CONS_Printf(player, "Remember to run the \x82k_menu\x80 command to check out what you can customize!")
 		S_StartSound(nil, sfx_cdfm73, player)
 		player.kmbiwasreminded = true
@@ -1259,7 +1340,7 @@ addHook("PlayerThink", function(player)
 		end
 
 		-- Walljump logic (initial jump)
-		if player.kombimode == 0 and player.realmo.skin == skin and (player.cmd.buttons & thebutton) and
+		if not player.kombimode and player.realmo.skin == skin and (player.cmd.buttons & thebutton) and
 			not P_IsObjectOnGround(player.realmo) and player.kombi.collidewall and not player.kombi.walljump
 		then
 			player.kombi.walljump = true
@@ -1437,12 +1518,21 @@ addHook("MobjMoveBlocked", function(mo, mobj, line)
 end, MT_PLAYER)
 
 addHook("MobjMoveBlocked", function(mo, mobj, line)
-	if (mo.player.speed / 2) > FRACUNIT and mo.player.superbouncewindow and mo.pushing <= 0 and abs(mo.player.speed) > 0
-		P_SetObjectMomZ(mo, mo.player.speed / 2, true)
+	if not mo.player then return end
+	if mo.player.superbouncewindow == nil then return end
+	local speed = (mo.player.speed / 2)
+	if speed > FRACUNIT and mo.player.superbouncewindow >= TICRATE/12 and mo.pushing <= 0 and abs(mo.player.speed) > 0 then
+		P_SetObjectMomZ(mo, speed, true)
 		mo.player.superbouncewindow = 0
 		mo.state = S_PLAY_SPRING
 		mo.player.kombispringtwirl = true
 		S_StartSound(mo, sfx_sprong)
+	-- TODO: REPEATING CHECKS!!! VERY BAD!!! VERY MID!!!
+	elseif speed > FRACUNIT and mo.player.superbouncewindow and mo.player.superbouncewindow < TICRATE/12 and mo.pushing <= 0 and abs(mo.player.speed) > 0 then
+		P_SetObjectMomZ(mo, speed / 2, true)
+		mo.player.superbouncewindow = 0
+		mo.state = S_PLAY_SPRING
+		S_StartSound(mo, sfx_s3k7b)
 	end
 	if mo.skin == skin and not P_IsObjectOnGround(mo) and PTR_GlideClimbTraverse(mo, line) then
 		if abs(mo.momx) + abs(mo.momy) >= 20 * FRACUNIT + FRACUNIT / 4 and K_GetSetting(mo.player, "enableBonking") then

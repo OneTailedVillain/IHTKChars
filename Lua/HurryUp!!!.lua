@@ -1,7 +1,7 @@
 -- 1 WL4 Heart == 50
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+	for _,slot in ipairs({...}) do
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 SafeFreeSlot(
@@ -46,7 +46,7 @@ local inescapable = {
 	["pipe towers zone"] = true,
 }
 
-rawset(_G, "maptimers", { -- Escape Sequence timers
+kombi.maptimers = { -- Escape Sequence timers
 	["greenflower zone 1"] = {time = 110}, -- def == 110
 	["greenflower zone 2"] = {time = 110},
 	["techno hill zone 1"] = {time = 155},
@@ -70,7 +70,7 @@ rawset(_G, "maptimers", { -- Escape Sequence timers
 	["alcudia port"] = {time = 140},
 	["uptown"] = {time = 165},
 	["final demo zone"] = {time = 1820/2, iswar = true},
-})
+}
 
 kombi.metalRaceTimers = {
 	[25] = {
@@ -157,28 +157,28 @@ rawset(_G, "cv_kombimaptitle", CV_RegisterVar({
 }))
 
 COM_AddCommand("k_exitlevel", function(player) -- the "I'm not escape sequencing this" command
-	if gamestate ~= GS_LEVEL
+	if gamestate ~= GS_LEVEL then
 		CONS_Printf(player,"You need a level to exit.")
 		return
 	end
-	if kombi.hurryup == false
+	if kombi.hurryup == false then
 		CONS_Printf(player,"Can't do this right now.")
 		return
 	end
-	if multiplayer
+	if multiplayer then
 		CONS_Printf(player,"Do not.")
 		return
 	end
 	P_DoPlayerFinish(player)
 end)
 
-rawset(_G, "currentlyplaying", "none")
+kombi.currentlyplaying = "none"
 
-rawset(_G, "kombicustomtrackchars", { -- Characters who get to utilize custom tracks
+kombi.customTrackChars = { -- Characters who get to utilize custom tracks
 	["kombi"] = "SA1",
 	["avaryce"] = "SA1",
 	["shayde"] = "SA2", -- Always prefer SA2 for this character.
-})
+}
 
 /*
 Casinopolis Tracks:
@@ -189,7 +189,7 @@ CO4 = Message from Nightopia (NiGHTS Pinball)
 */
 
 -- SA1-based Track overrides
-rawset(_G, "kombimusicreplacements", {
+kombi.musicReplacements = {
 	-- Global track replacements
 	["track gfz1"] = "SA1EC1",
 	["track gfz2"] = "SA1EC2",
@@ -233,6 +233,9 @@ rawset(_G, "kombimusicreplacements", {
 		mapnum = 3,
 		ss97 = "SA1SS0",
 		mrun = "SA1MR0",
+		sqz1 = "SA1SS0",
+		sqz2 = "SA1SS0",
+		
 	},
 
 	["windy valley zone"] = {
@@ -253,10 +256,10 @@ rawset(_G, "kombimusicreplacements", {
 		fdemo7 = "SA1RM2",
 		fdemob = "SA1VEM",
 	},
-})
+}
 
 local function KombiTeleport(player)
-	if player and player.mo and player.mo.valid
+	if player and player.mo and player.mo.valid then
 		player.powers[pw_carry] = 0
 		local floorz = P_FloorzAtPos(kombi.frogswitch.x, kombi.frogswitch.y, kombi.frogswitch.z, player.mo.height)
 		P_SetOrigin(player.mo, kombi.frogswitch.x,kombi.frogswitch.y, floorz)
@@ -273,17 +276,17 @@ addHook("MapLoad", function(mapid)
 	kombi.metalTimer = false
 	kombi.timeleft = (99*60*TICRATE)+59*TICRATE
 	kombi.metalPreTime = 0
-	if kombi.mapclock == nil
+	if kombi.mapclock == nil then
 		local metalTimer = K_MaybeGetHardcodedTimer(gamemap)
 		if metalTimer then
 			kombi.metalTimer = true
 			kombi.timeleft = metalTimer.time
 			kombi.metalPreTime = metalTimer.preptime
 			kombi.animationClock = 125 - metalTimer.preptime
-		elseif G_BuildMapTitle(gamemap)
+		elseif G_BuildMapTitle(gamemap) then
 			local lowerTitle = string.lower(G_BuildMapTitle(gamemap))
-			local lowerKey = string.lower("\$gamemap\ " .. G_BuildMapTitle(gamemap))
-			local mapTimeData = maptimers[lowerKey] or maptimers[lowerTitle]
+			local lowerKey = string.lower(gamemap .. " " .. G_BuildMapTitle(gamemap))
+			local mapTimeData = kombi.maptimers[lowerKey] or kombi.maptimers[lowerTitle]
 			kombi.mapclock = ((type(mapTimeData) == "table" and mapTimeData.time) or
 							  (type(mapTimeData) == "number" and mapTimeData) or
 							  mapheaderinfo[gamemap].kombikerotimelimit or 90)*TICRATE
@@ -297,9 +300,9 @@ addHook("MapLoad", function(mapid)
 			kombi.noportal = false
 		end
 	end
-	if cv_kombimaptitle.value
+	if cv_kombimaptitle.value then
 		local title = G_BuildMapTitle(gamemap)
-		if title
+		if title then
 			print("Map is now " + gamemap + " " + string.lower(title) + ".")
 		else
 			print("Map doesn't seem to have a map title... Maybe verify if you set a level header for " + mapid + "?")
@@ -309,11 +312,11 @@ addHook("MapLoad", function(mapid)
 
 		local key1 = title and string.lower(gamemap .. " " .. title)
 		local key2 = title and string.lower(title)
-		local hasTimer = (key1 and maptimers[key1] and maptimers[key1].time) or
-						 (key2 and maptimers[key2] and maptimers[key2].time) or
+local hasTimer = (key1 and kombi.maptimers[key1] and kombi.maptimers[key1].time) or
+					 (key2 and kombi.maptimers[key2] and kombi.maptimers[key2].time) or
 						 (mapheaderinfo[gamemap] and mapheaderinfo[gamemap].kombikerotimelimit)
 
-		if not hasTimer
+		if not hasTimer then
 			print("...Because there's no global escape timer for this map.")
 		end
 
@@ -325,7 +328,7 @@ addHook("MapLoad", function(mapid)
 	for player in players.iterate do
 		player.wl4score = 0
 		player.wl4kombitime = 0
-		if kombi.disptime -- we probably have the escape sequence track playing if this is active, make sure to: not.
+		if kombi.disptime then -- we probably have the escape sequence track playing if this is active, make sure to: not.
 			COM_BufInsertText(player, "tunes -default")
 			kombi.disptime = 0
 		end
@@ -335,33 +338,32 @@ addHook("MapLoad", function(mapid)
 		player.wldestlevel = nil
 		player.kombi.enemysc = 0
 	end
-	if K_GetSetting(nil, "enableFrogSwitch") == 0 canfrog = false end
+	if K_GetSetting(nil, "enableFrogSwitch") == 0 then canfrog = false end
 	if not (canfrog
 	or cankeyzer
-	and K_GetSetting(nil, "enableFrogSwitch") == 0) canfrog = false end
-	if not G_BuildMapTitle(gamemap) or (inescapable[string.lower(G_BuildMapTitle(gamemap))]) canfrog = false end
+	and K_GetSetting(nil, "enableFrogSwitch") == 0) then canfrog = false end
+	if not G_BuildMapTitle(gamemap) or (inescapable[string.lower(G_BuildMapTitle(gamemap))]) then canfrog = false end
 	if (G_IsSpecialStage(gamemap))
 	or (maptol & TOL_NIGHTS)
 	or (mapheaderinfo[gamemap].bonustype == 1)
 	or (gamemap == titlemap)
-	or G_BuildMapTitle(gamemap) == nil canfrog = false end
-	if K_GetSetting(nil, "enableFrogSwitch") == 2 canfrog = true end
-	if kombi.warlevel canfrog = false end -- override all other statements.
-	if kombi.RunHook("SpawnKero", gamemap) canfrog = false end
+	or G_BuildMapTitle(gamemap) == nil then canfrog = false end
+	if K_GetSetting(nil, "enableFrogSwitch") == 2 then canfrog = true end
+	if kombi.warlevel then canfrog = false end -- override all other statements.
+	if kombi.RunHook("SpawnKero", gamemap) then canfrog = false end
 	local title = G_BuildMapTitle(gamemap)
 	local key1 = title and string.lower(gamemap .. " " .. title)
 	local key2 = title and string.lower(title)
-	print("Checking '" .. tostring(key1) .. "' and '" .. tostring(key2) .. "' for No Keyzer...")
-	if kombi.noKeyzerMaps[key1] or kombi.noKeyzerMaps[key2] then print("Success!") cankeyzer = false end
-	if kombi.RunHook("SpawnKeyzer", gamemap) cankeyzer = false end
+	if kombi.noKeyzerMaps[key1] or kombi.noKeyzerMaps[key2] then cankeyzer = false end
+	if kombi.RunHook("SpawnKeyzer", gamemap) then cankeyzer = false end
 
 	local hassign = false
 	local hasportal = false
 
 	for mthing in mapthings.iterate do
-		if canfrog
-			if mthing.type == 1
-				if not hasportal and not kombi.noportal
+		if canfrog then
+			if mthing.type == 1 then
+				if not hasportal and not kombi.noportal then
 					local smallportal = P_SpawnMobj(mthing.x*FRACUNIT,mthing.y*FRACUNIT,mthing.z*FRACUNIT,MT_WLPORTALSMALL)
 					local mediumportal = P_SpawnMobj(mthing.x*FRACUNIT,mthing.y*FRACUNIT,mthing.z*FRACUNIT,MT_WLPORTALMEDIUM)
 					local largeportal = P_SpawnMobj(mthing.x*FRACUNIT,mthing.y*FRACUNIT,mthing.z*FRACUNIT,MT_WLPORTALLARGE)
@@ -371,36 +373,36 @@ addHook("MapLoad", function(mapid)
 					hasportal = true
 				end
 			end
-			if mthing.type == 501
+			if mthing.type == 501 then
 				local trig = P_SpawnMobjFromMobj(mthing.mobj,0,0,0,MT_KOMBIFROGSWITCH)
 				kombi.frogswitch = trig
-				if (mthing.mobj and mthing.mobj.valid) P_RemoveMobj(mthing.mobj) end
+				if (mthing.mobj and mthing.mobj.valid) then P_RemoveMobj(mthing.mobj) end
 				hassign = true
 			end
-			if rawget(_G, "MT_OLDSIGN") and mthing.type == 542
+			if rawget(_G, "MT_OLDSIGN") and mthing.type == 542 then
 				local trig = P_SpawnMobjFromMobj(mthing.mobj,0,0,0,MT_KOMBIFROGSWITCH)
 				kombi.frogswitch = trig
-				if (mthing.mobj and mthing.mobj.valid) P_RemoveMobj(mthing.mobj) end
+				if (mthing.mobj and mthing.mobj.valid) then P_RemoveMobj(mthing.mobj) end
 				hassign = true
 			end
 		end
-		if cankeyzer
-			if mthing.type == 312
+		if cankeyzer then
+			if mthing.type == 312 then
 				local keyzer = P_SpawnMobjFromMobj(mthing.mobj,0,0,0,MT_KEYZER)
-				if (mthing.mobj and mthing.mobj.valid) P_RemoveMobj(mthing.mobj) end
+				if (mthing.mobj and mthing.mobj.valid) then P_RemoveMobj(mthing.mobj) end
 			end
 		end
-		if mthing.type == 207
+		if mthing.type == 207 then
 			kombi.metalsonic = mthing
-			if (mthing.mobj and mthing.mobj.valid) and kombi.recordDemo P_RemoveMobj(mthing.mobj) end
+			if (mthing.mobj and mthing.mobj.valid) and kombi.recordDemo then P_RemoveMobj(mthing.mobj) end
 		end
 	end
 
 	local SSF_REALEXIT = 1<<7
-	if hassign and canfrog
+	if hassign and canfrog then
 		for sec in sectors.iterate do
 			if (sec.specialflags & SSF_REALEXIT)
-			or (GetSecSpecial(sec.special, 4) == 2)
+			or (GetSecSpecial(sec.special, 4) == 2) then
 				sec.specialflags = $ &~SSF_REALEXIT
 			end
 		end
@@ -408,7 +410,7 @@ addHook("MapLoad", function(mapid)
 end)
 
 addHook("MobjThinker", function(mobj)
-	if kombi.hurryup
+	if kombi.hurryup then
 		P_RemoveMobj(mobj) -- There is no such thing as a Metal Sonic.
 	end
 end, MT_METALSONIC_RACE)
@@ -554,9 +556,10 @@ states[S_HURRYUP] = {
 	nextstate = S_HURRYUP,
 }
 
+---@param player player_t
 addHook("PlayerSpawn", function(player)
 	kombi.timeleft = 20965
-	if player.wl4kombitime and player.wl4kombitime >= 3*TICRATE
+	if player.wl4kombitime and player.wl4kombitime >= 3*TICRATE then
 		kombi.disptime = (kombi.timeleft-(player.wl4kombitime-3*TICRATE))
 	else
 		kombi.disptime = kombi.timeleft
@@ -569,36 +572,45 @@ addHook("PlayerSpawn", function(player)
 end)
 
 local function K_PunchFrogSwitch(prepassedtime, escapetype, activeportal)
-	if kombi.hurryup return end -- no point in trying to hurry faster.
+	if kombi.hurryup then return end -- no point in trying to hurry faster.
 	kombi.warlogic = escapetype == 1
 	local falsealarm = escapetype == 2
 	kombi.falsealarm = falsealarm
-	if not falsealarm
+	if not falsealarm then
 		S_ChangeMusic("hurryu", true)
 		for player in players.iterate do
 			local sound = kombi.RunHook("PreKeroHit", player, escapetype) or P_RandomRange(sfx_hurry0,sfx_hurry4)
 			S_StartSound(nil, sound, player)
 		end
 	end
-	if prepassedtime
+	if prepassedtime then
 		player.wl4kombitime = prepassedtime
 	end
 	kombi.hurryup = true
-	if kombi.warlogic
+	if kombi.warlogic then
 		kombi.hittime = 0
 	else
 		kombi.hittime = leveltime
 	end
 	kombi.activeportal = activeportal or 0
 	K_SwapKeroBlocks()
-	if multiplayer
+	if multiplayer then
 		for player in players.iterate do
 			KombiTeleport(player)
 		end
 	end
 end
 
+---@param player player_t
 addHook("PlayerThink", function(player)
+	if not player.kombi.didVoice and (wartimer and wartimer.isused and not wartimer.justloaded) then
+		print(wartimer.isused)
+		local sound = P_RandomRange(sfx_hurry0,sfx_hurry4)
+		S_StartSound(nil, sound, player)
+		player.kombi.didVoice = true
+	end
+
+
     -- Ensure valid player object
     if not player.mo then return end
 
@@ -689,26 +701,6 @@ local function clamp(n, low, high)
   return min(max(n, low), high)
 end
 
-rawset(_G, 'L_DecimalFixed', function(str)
-	if str == nil return nil end
-	local dec_offset = string.find(str,'%.')
-	if dec_offset == nil
-		return (tonumber(str) or 0)*FRACUNIT
-	end
-	local whole = tonumber(string.sub(str,0,dec_offset-1)) or 0
-	local decstr = string.sub(str,dec_offset+1)
-	local decimal = tonumber(decstr) or 0
-
-	if(decimal==0)
-		decstr = "0"
-	end
-
-	whole = $ * FRACUNIT
-	local dec_len = string.len(decstr)
-	decimal = $ * FRACUNIT / (10^dec_len)
-	return whole + decimal
-end)
-
 local pressanimframes = TICRATE/3
 local pause = TICRATE
 local unpressanimframes = TICRATE
@@ -727,7 +719,7 @@ local hurryuptimermoveoffset = 24
 
 local coinLossTreasureWaitTics = 5
 
-if not srb2p
+if not srb2p then
 	local clocktype = CV_FindVar("timerres") -- Get the ConVar
 	local offset = 8
 	local center = 160 - offset
@@ -826,7 +818,7 @@ if not srb2p
 		local yoffset = 0
 		if kombi.outtatimegong then
 			yoffset = coinTics * -7 * FRACUNIT
-		elseif kombi.animationClock >= letgoby - hurryuptimermoveoffset
+		elseif kombi.animationClock >= letgoby - hurryuptimermoveoffset then
 			yoffset = ease.linear(min(FixedDiv(kombi.animationClock - (letgoby - hurryuptimermoveoffset), hurryuptimermoveoffset), FRACUNIT), ((100 - 8) * FRACUNIT) - baseY, 0)
 		else
 			yoffset = ((100 * FRACUNIT) - baseY) + (-8 * clockScale)
@@ -959,13 +951,13 @@ if not srb2p
 end
 
 local function K_CheckTag(mobj)
-	if not mobj.spawnpoint return end
+	if not mobj.spawnpoint then return end
 	return mobj.spawnpoint.tag
 end
 
 addHook("MobjThinker", function(mobj)
-	if mobj.alpha < 1 return end
-	if not mobj.spawnpoint return end
+	if mobj.alpha < 1 then return end
+	if not mobj.spawnpoint then return end
 	local s = P_SpawnMobj(mobj.x,mobj.y,mobj.z,MT_WLPORTALSMALL)
 	local m = P_SpawnMobj(mobj.x,mobj.y,mobj.z,MT_WLPORTALMEDIUM)
 	local l = P_SpawnMobj(mobj.x,mobj.y,mobj.z,MT_WLPORTALLARGE)
@@ -979,7 +971,7 @@ addHook("MobjThinker", function(mobj)
 end, MT_WLPORTALSPAWNER)
 
 local function K_RunPortalSwitchCheck(mobj, onlyswitch)
-	if onlyswitch
+	if onlyswitch then
 		return mobj.switch and kombi.activeportal == mobj.switch
 	else
 		return not mobj.switch or (kombi.activeportal and kombi.activeportal == mobj.switch)
@@ -987,16 +979,16 @@ local function K_RunPortalSwitchCheck(mobj, onlyswitch)
 end
 
 local function K_PortalThinker(mobj)
-	if not mobj.switch
+	if not mobj.switch then
 		mobj.switch = K_CheckTag(mobj)
 	end
 
 	-- Store the original scale if not set
-	if not mobj.kmbiogscale
+	if not mobj.kmbiogscale then
 		mobj.kmbiogscale = mobj.scale
 	end
 
-	if kombi.hurryup and K_RunPortalSwitchCheck(mobj)
+	if kombi.hurryup and K_RunPortalSwitchCheck(mobj) then
 		-- Grow to 2x original scale
 		mobj.alpha = FRACUNIT
 		mobj.destscale = 2 * mobj.kmbiogscale
@@ -1028,17 +1020,17 @@ end, MT_WLPORTALLARGE)
 
 addHook("TouchSpecial",function(port,mo)
 	if mo.player.wl4exitcutscene or mo.player.exiting or mo.player.kombi.portalexiting then return true end
-	if kombi.hurryup and K_RunPortalSwitchCheck(port)
+	if kombi.hurryup and K_RunPortalSwitchCheck(port) then
 		mo.player.exitcutscene = 1
-		print(mo.player.wldestlevel)
+		--print(mo.player.wldestlevel)
 		mo.player.wldestlevel = port.destlevel
 		P_DoPlayerFinish(mo.player)
 		mo.momx = 0
 		mo.momy = 0
-		print("total time taken: \$G_TicsToMinutes(mo.player.wl4kombitime,true)\:\$G_TicsToSeconds(mo.player.wl4kombitime)\.\$G_TicsToCentiseconds(mo.player.wl4kombitime)\")
-		print("in escape time list format: \$G_TicsToSeconds(mo.player.wl4kombitime) + (G_TicsToMinutes(mo.player.wl4kombitime, true)*60)\")
-		if mo.player.kombi.health
-			CONS_Printf(mo.player,"Gained \$mo.player.kombi.health*50\ bonus treasure for \$mo.player.kombi.health\ HP.")
+		--print("total time taken: \$G_TicsToMinutes(mo.player.wl4kombitime,true)\:\$G_TicsToSeconds(mo.player.wl4kombitime)\.\$G_TicsToCentiseconds(mo.player.wl4kombitime)\")
+		--print("in escape time list format: \$G_TicsToSeconds(mo.player.wl4kombitime) + (G_TicsToMinutes(mo.player.wl4kombitime, true)*60)\")
+		if mo.player.kombi.health then
+			CONS_Printf(mo.player,"Gained " .. mo.player.kombi.health*50 .. " bonus treasure for " .. mo.player.kombi.health .. " HP.")
 			mo.player.wl4score = $+mo.player.kombi.health*50
 		end
 		mo.player.kombi.portalexiting = true
@@ -1079,12 +1071,12 @@ local function R_WorldToScreen2(p, cam, target)
 end
 
 addHook("MobjCollide", function(switch, mo)
-	if kombi.hurryup return end
-	if not mo or not mo.valid return end
-	if mo.type ~= MT_PLAYER return end
+	if kombi.hurryup then return end
+	if not mo or not mo.valid then return end
+	if mo.type ~= MT_PLAYER then return end
 	local relzpos = mo.z - switch.z
-	if relzpos == 74*FRACUNIT or relzpos == mo.height + 74*FRACUNIT -- TODO: Make these checks better.
-		if abs(mo.momz) <= 2*FRACUNIT
+	if relzpos == 74*FRACUNIT or relzpos == mo.height + 74*FRACUNIT then -- TODO: Make these checks better.
+		if abs(mo.momz) <= 2*FRACUNIT then
 			mo.player.kombi.hudstopwatchpos = R_WorldToScreen2(mo.player, camera, switch)
 			K_PunchFrogSwitch(0, switch.escapetype, switch.portal) -- PASSES: (Time Defecit, Escape Type, Portals to Open)
 		end
@@ -1092,14 +1084,14 @@ addHook("MobjCollide", function(switch, mo)
 end, MT_KOMBIFROGSWITCH)
 
 addHook("ThinkFrame", function()
-	if not (kombi.hurryup or kombi.metalTimer) kombi.animationClock = 0 return end
+	if not (kombi.hurryup or kombi.metalTimer) then kombi.animationClock = 0 return end
 	kombi.animationClock = $ + 1
 	local clock = kombi.animationClock
-	if kombi.falsealarm return
+	if kombi.falsealarm then return
 	else
-		if clock <= pauseby
+		if clock <= pauseby then
 			for player in players.iterate do
-				if clock == pauseby
+				if clock == pauseby then
 					K_PauseMomentum(player)
 				else
 					if player.wl4kombitime then player.wl4kombitime = $ - 1 end
@@ -1119,13 +1111,13 @@ addHook("MobjThinker", function(mobj)
 		mobj.scale = $*2
 		mobj.corrected = true
 	end
-	if mobj.spawnpoint and not mobj.escapetype
+	if mobj.spawnpoint and not mobj.escapetype then
 		mobj.escapetype = mobj.spawnpoint.args[0] or mobj.spawnpoint.extrainfo
 		mobj.portal = mobj.spawnpoint.tag
 	end
 	local clock = kombi.animationClock
-	if kombi.falsealarm return
-	elseif clock - pause == pressanimframes
+	if kombi.falsealarm then return
+	elseif clock - pause == pressanimframes then
 		local part = P_SpawnMobjFromMobj(mobj, 0, 0, 0, MT_FROGSWITCHANIMATOR)
 		part.corrected = true
 		part.tracer = mobj
@@ -1147,43 +1139,43 @@ addHook("MobjThinker", function(mobj)
 		mobj.corrected = true
 	end
 	local frame = mobj.frame
-	if frame == D return end
+	if frame == D then return end
 
 	local mainbody = mobj.tracer
-	if not mainbody return end
+	if not mainbody then return end
 
 	local animClock = kombi.animationClock
 	local isPressing = animClock < pressanimframes
 	local isUnpressing = (animClock - pause) >= pressanimframes and (animClock - pause) <= (pressanimframes + unpressanimframes)
 	local inPost = (animClock - pause) > (pressanimframes + unpressanimframes)
 
-	if frame == B and not inPost
+	if frame == B and not inPost then
 		mobj.color = SKINCOLOR_KOMBI_FROGSWITCH
 	end
 
-	if isPressing
-		if frame ~= B return end
+	if isPressing then
+		if frame ~= B then return end
 		local t = FixedDiv(animClock, pressanimframes)
-		if (mobj.eflags & MFE_VERTICALFLIP) ~= 0
+		if (mobj.eflags & MFE_VERTICALFLIP) ~= 0 then
 			mobj.z = mainbody.z + ease.outback(t, 0, presstotalmovement)
 		else
 			mobj.z = mainbody.z - ease.outback(t, 0, presstotalmovement)
 		end
-	elseif isUnpressing
-		if frame > C return end
+	elseif isUnpressing then
+		if frame > C then return end
 		local t = FixedDiv(animClock - pressanimframes - pause, unpressanimframes)
-		if (mobj.eflags & MFE_VERTICALFLIP) ~= 0
+		if (mobj.eflags & MFE_VERTICALFLIP) ~= 0 then
 			mobj.z = mainbody.z - ease.linear(t, 0, unpresstotalmovement)
-			if frame == B
+			if frame == B then
 				mobj.z = mobj.z + presstotalmovement
 			end
 		else
 			mobj.z = mainbody.z + ease.linear(t, 0, unpresstotalmovement)
-			if frame == B
+			if frame == B then
 				mobj.z = mobj.z - presstotalmovement
 			end
 		end
-	elseif frame == B and inPost and not kombi.falsealarm
+	elseif frame == B and inPost and not kombi.falsealarm then
 		mobj.color = frogSwitchEyeRemaps[(((animClock-pause-pressanimframes-unpressanimframes) / 4) % 4) + 1]
 	end
 end, MT_FROGSWITCHANIMATOR)
@@ -1203,9 +1195,9 @@ local credit_map = {
 
 
 
-addHook("MusicChange", function(_, newname, mflags, looping, position, prefade, fadein)
+addHook("MusicChange", function(oldname, newname, mflags, looping, position, prefade, fadein)
 	newname = newname:lower()
-	currentlyplaying = newname
+	kombi.currentlyplaying = newname
 
 	if cv_kombimaptitle.value == 1 then
 		print("Now playing track: " .. newname)
@@ -1226,7 +1218,7 @@ addHook("MusicChange", function(_, newname, mflags, looping, position, prefade, 
 	if newname == "_conti" then return true end
 	if newname == "_clear" then return "sacler" end
 	if newname == "_drown" then
-		if oldname == "sadrwn" or oldname == "_drown" then
+		if oldname == "sadrwn" then
 			return true
 		else
 			return "sadrwn", mflags, looping, position, 0, fadein
@@ -1244,8 +1236,14 @@ addHook("MusicChange", function(_, newname, mflags, looping, position, prefade, 
 		return oldname == "hurryu" and true or "hurryu"
 	end
 
+	if p.powers[pw_super] and not priority[newname] then
+		if oldname == "opnyht" or oldname == "livean" or oldname == "sheroes" then
+			return true
+		end
+	end
+
     -- Adventure-specific tracks and map jingles
-    local repls = kombimusicreplacements or {}
+    local repls = kombi.musicReplacements or {}
     local title = string.lower(G_BuildMapTitle(gamemap))
     local bareKey    = title
     local fullKey    = string.format("level %s %s", gamemap, title)
@@ -1253,7 +1251,7 @@ addHook("MusicChange", function(_, newname, mflags, looping, position, prefade, 
     local trackKey   = "track " .. newname
 
     -- Alt Advenure 1 trackset
-    if K_GetSetting(consoleplayer, "sonicAdventureTracks") then
+    if K_GetSetting(consoleplayer, "sonicAdventureTracks") and not priority[newname] then
         local title = string.lower(G_BuildMapTitle(gamemap))
         local trackKey = newname
 
@@ -1265,7 +1263,7 @@ addHook("MusicChange", function(_, newname, mflags, looping, position, prefade, 
 
 	-- Super theme
 	if newname == "_super" then
-		local custom = kombicustomtrackchars[skin]
+		local custom = kombi.customTrackChars[skin]
 		if superStyle == 0 or (superStyle == -1 and custom == "SA1") then
 			return "opnyht", mflags, looping, position, 0, fadein
 		elseif superStyle == 1 or (superStyle == -1 and custom == "SA2") then
@@ -1277,9 +1275,9 @@ addHook("MusicChange", function(_, newname, mflags, looping, position, prefade, 
 
 	-- Jingles
 	if jing ~= "Off" and p.valid and not p.powers[pw_super] then
-		local style = jing == 1 or (jing == -1 and kombicustomtrackchars[skin] == "SA1")
+		local style = jing == 1 or (jing == -1 and kombi.customTrackChars[skin] == "SA1")
 		if newname == "_shoes" then
-			return style and "heyyou" or "sagain", mflags, looping, position, 0, fadein
+			return style and "heyyou" or "sagain", mflags, false, position, 0, fadein
 		end
 		if newname == "_inv" or newname == "_minv" then
 			return style and "nofear" or "stilli", mflags, looping, position, 0, fadein

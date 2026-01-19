@@ -1,37 +1,92 @@
+---@diagnostic disable: inject-field
 -- Default settings
 local defaultKombiOptions = {
-	instantWallKick = 0,
+	enablePeeloutAnimation = 1,
 	pauseTimerOnHurryUp = 1,
 	startHealthWL4 = 0,
 	useCustomBuildFX = 0,
+	treasureOn = 1,
 	maxRingDrop = 20,
+	treasureScore = 1,
+	tynkerUsesGusst = 1,
 	enableBonking = 0,
 	shaydeAbilitySet = -1,
 	springBehavior = 3,
-	treasureLifetime = -1,
-	cdStyleFX = 0,
-	enableTransformations = 0,
-	sa1SpringBehavior = 0,
-	maxHealthWLSI = 5,
+	treasureLifetime = 30,
 	enableShoulderBash = 1,
-	tynkerUsesGusst = 1,
-	cdTwirl = 1,
+	enableTransformations = 1,
+	instantWallKick = 0,
+	sa1SpringBehavior = 1,
 	enableHealthSystem = 1,
+	cdTwirl = 1,
+	cdStyleFX = 0,
 	treasureDropAmount = 400,
 	enableLightSpeedDash = 1,
+	sonicAdventureTracks = 1,
 	jingleStyle = -1,
 	buttonPromptToggles = 15,
-	sonicAdventureTracks = 0,
 	superThemeStyle = -1,
+	spindashBehavior = 1,
 	disableNotifier = 0,
 	maxHealthWL4 = 8,
-	enablePeeloutAnimation = 1,
+	maxHealthWLSI = 5,
 	enableFrogSwitch = 0,
 }
 
+local KOMBI_OPTION_KEYS = {}
+for k,_ in pairs(defaultKombiOptions) do
+    table.insert(KOMBI_OPTION_KEYS, k)
+end
+
+local function splitCSV(s)
+	if not s or s == "" then return {} end
+	local t = {}
+	for token in s:gmatch("([^,]*),?") do
+		-- gmatch above returns one extra empty capture at end?? why
+		-- deal with that and break if string empty and last char was not comma
+		if token == "" and #t >= #KOMBI_OPTION_KEYS then break end
+		table.insert(t, token)
+	end
+	return t
+end
+
+local function serializeOptions(tbl)
+	local out = {}
+	for _, key in ipairs(KOMBI_OPTION_KEYS) do
+		local v = tbl and tbl[key] or defaultKombiOptions[key]
+		-- encode nil as empty string so positions remain aligned
+		if v == nil then
+			out[#out+1] = ""
+		else
+			out[#out+1] = tostring(v)
+		end
+	end
+	return table.concat(out, ",")
+end
+
+local function deserializeOptions(payload)
+	local parts = splitCSV(payload)
+	local out = {}
+	for i, key in ipairs(KOMBI_OPTION_KEYS) do
+		local part = parts[i]
+		if part ~= nil and part ~= "" then
+			-- attempt to coerce to number if default is a number
+			local defaultVal = defaultKombiOptions[key]
+			if type(defaultVal) == "number" then
+				out[key] = tonumber(part) or defaultVal
+			else
+				out[key] = part
+			end
+		else
+			out[key] = defaultKombiOptions[key]
+		end
+	end
+	return out
+end
+
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+	for _,slot in ipairs({...}) do
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 SafeFreeSlot(
@@ -45,15 +100,49 @@ end
 -- Global file path constant
 local KOMBI_OPTIONS_FILE = "client/kombioptions.dat"
 
--- Load/save wrapper specific to player options
+-- Load/save wrapper
 rawset(_G, "loadOptions", function(player)
 	if not player then return end
-	player.kombioptions = loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
+	if player != consoleplayer then return end
+	return loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
 end)
 
 rawset(_G, "saveOptions", function(player)
 	if not player or not player.kombioptions then return end
+	if player != consoleplayer then return end
 	saveTableToFile(KOMBI_OPTIONS_FILE, player.kombioptions, player)
+end)
+
+COM_AddCommand("ko", function(player, payload)
+	-- $ is the command-arg placeholder in this environment
+	payload = $ or ""
+	if payload == "" then
+		-- nothing to do
+		return
+	end
+
+	-- parse and assign to this player's kombioptions
+	player.kombioptions = deserializeOptions(payload)
+
+	-- Only consoleplayer writes to disk
+	if player == consoleplayer then
+		saveOptions(player)
+	end
+end)
+
+-- Hook to load options on start
+addHook("PlayerThink", function(player)
+	if not valid(player) then return end
+	if player ~= consoleplayer then return end
+	if player.kombioptions then return end
+	if player._kombiOptionsTried then return end
+
+	player._kombiOptionsTried = true
+
+	local options = loadOptions(player)
+	if not options then return end
+
+	COM_BufInsertText(player, "ko " .. serializeOptions(options))
 end)
 
 -- Sets a single option directly
@@ -80,46 +169,34 @@ rawset(_G, "K_SetCharOption", function(player, optionName, value)
 	saveOptions(player)
 end)
 
--- Hook to load options on start
-addHook("PlayerThink", function(player)
-	if valid(player) and not player.kombioptions then
-		loadOptions(player)
-	end
-end)
-
 local sasounds = true
 
 COM_AddCommand("k_menu", function(player)
-	if not player
+	if not player then
 		return
 	end
 	player.inkombimenu = $ != true
-	if player.inkombimenu
-		if sasounds
+	if player.inkombimenu then
+		if sasounds then
 			S_ChangeMusic("sa1opt", true, player)
 		else
 			S_ChangeMusic("_s2opt", true, player)
 		end
 		K_PauseMomentum(player)
-		if sasounds
+		if sasounds then
 			S_StartSound(nil, sfx_kmenu1, player)
 		end
 	else
 		COM_BufInsertText(player, "tunes -default")
 		K_ResumeMomentum(player)
-		if sasounds
+		if sasounds then
 			S_StartSound(nil, sfx_kmenu3, player)
 		end
 	end
 end)
 
-COM_AddCommand("k_settreasure", function(player, amnt)
-	local treasure = tonumber(amnt)
-	player.wl4score = treasure
-end)
-
 COM_AddCommand("k_illyourself", function(player)
-	if not (player and player.mo)
+	if not (player and player.mo) then
 		CONS_Printf(player,"Can't do that right now.")
 		return
 	end
@@ -472,6 +549,8 @@ local menu_options = {
 -- Preprocess menu_options to turn implications into their true value
 for _, page in ipairs(menu_options) do
 		for _, option in ipairs(page) do
+		-- VSCode is tricking itself into believing "option" is a string somehow!!
+		-- Great fun for all
 		if option.type == "boolean" then
 			option.type = "enum"
 			option.choices = {
@@ -491,7 +570,7 @@ end
 
 local function printTable(data, prefix)
 	prefix = prefix or ""
-	if type(data) == "table"
+	if type(data) == "table" then
 		for k, v in pairs(data or {}) do
 			local key = prefix .. k
 			if type(v) == "table" then
@@ -563,7 +642,7 @@ rawset(_G, "K_GetSetting", function(player, setting)
 		opts = player.kombioptions
 	end
 
-	local value = opts and opts[setting]
+	local value = opts and opts[setting] or defaultKombiOptions[setting] or 0
 	if type(value) == "table" then
 		-- Use skin if we have a player and a mo
 		local skin = (player and player.mo and player.mo.skin)
@@ -684,7 +763,7 @@ local function renderPage(v, player)
 				if item.serversetting and (not isdedicatedserver) and (server and server ~= player) then
 					current_value = server.kombioptions and server.kombioptions[item.option]
 					color = V_GRAYMAP
-				elseif item.serversetting and isdedicatedserver
+				elseif item.serversetting and isdedicatedserver then
 					current_value = dedicatedServerVars and server.kombioptions[item.option]
 					color = V_GRAYMAP
 				end
@@ -821,13 +900,13 @@ hud.add(function(v, player)
 	-- Unfinished warning.
 	local charDef = kombi.charDefs and kombi.charDefs[player.realmo.skin]
 	if charDef and not K_IsSpecialStage(player) then
-		local whatName = tostring((charDef and charDef.realName) or " this guy ")
-		v.drawString(320, 0, "Mind the recolor! " .. whatName .. " has a design", V_20TRANS | V_REDMAP | V_ALLOWLOWERCASE, "thin-right")
+		local whatName = tostring((charDef and charDef.realName) or " This guy ")
+		v.drawString(320, 0, "Mind the recolor! " .. whatName .. " has a design", V_20TRANS|V_REDMAP|V_ALLOWLOWERCASE|V_SNAPTOTOP|V_SNAPTORIGHT, "thin-right")
 		local text = "I just dont have spriters (or even animations)"
 		if player.realmo.skin == "avaryce" then
 			text = "That's not this on-the-nose pinkie promise"
 		end
-		v.drawString(320, 8, text, V_20TRANS | V_REDMAP | V_ALLOWLOWERCASE, "thin-right")
+		v.drawString(320, 8, text, V_20TRANS|V_REDMAP|V_ALLOWLOWERCASE|V_SNAPTOTOP|V_SNAPTORIGHT, "thin-right")
 	end
 
 	if not player.inkombimenu then return end
@@ -836,7 +915,7 @@ hud.add(function(v, player)
 	local truealpha = (alphalevel > 0 and alphalevel < 10) and (alphalevel << V_ALPHASHIFT) or 0
 	if truealpha == 0 then return end
 
-	if menutype
+	if menutype then
 		v.drawScaled(0, 0, FRACUNIT/5, v.cachePatch("SAMENUBG"), truealpha | V_SNAPTOLEFT | V_SNAPTOTOP) -- intended to be used with https://web.archive.org/web/20240506174818if_/https://cdn.discordapp.com/attachments/186426836744404992/848602443448451132/ad_back_c.png?ex=663a5a1c&is=6639089c&hm=d31e5c90d669eb1cd24b67da9e83eadd0a7b3454ebda9561545e053d70929566&
 	else
 		local width, height = v.width(), v.height()
@@ -891,6 +970,125 @@ local function getAccessibleSkincolor(value, direction)
 	return start -- Fallback to original value if no accessible skincolor is found
 end
 
+COM_AddCommand("k_setoption", function(player, ...)
+	if not valid(player) then return end
+	local args = {...}
+
+	-- If no arguments, list available options
+	if #args == 0 then
+		CONS_Printf(player, "Available Kombi options:")
+		for pageIndex, page in ipairs(menu_options) do
+			local header = page.header or ("Page " .. pageIndex)
+			CONS_Printf(player, "=== " .. header .. " ===")
+			for _, option in ipairs(page) do
+				if option.option then
+					local line = option.option .. ": " .. (option.label or "Unnamed")
+					if option.type == "enum" and option.choices then
+						local choicesList = {}
+						for k, v in pairs(option.choices) do
+							table.insert(choicesList, k .. "=" .. v)
+						end
+						line = line .. " [Enum: " .. table.concat(choicesList, ", ") .. "]"
+					elseif option.type == "integer" then
+						line = line .. " [Integer: " .. (option.min or "-") .. " to " .. (option.max or "-") .. "]"
+					end
+					CONS_Printf(player, line)
+				end
+			end
+		end
+		CONS_Printf(player, "Usage: k_cmdoptionset <option> <value>")
+		return
+	end
+
+	-- Require at least option name + value
+	local optionName = args[1]
+	local valueArg = args[2]
+	if not (optionName and valueArg) then return end
+
+	-- Find the option in menu_options
+	local foundOption
+	for _, page in ipairs(menu_options) do
+		for _, option in ipairs(page) do
+			if option.option and option.option:lower() == optionName:lower() then
+				foundOption = option
+				break
+			end
+		end
+		if foundOption then break end
+	end
+
+	if not foundOption then
+		CONS_Printf(player, "Option '" .. optionName .. "' not found.")
+		return
+	end
+
+	-- Validate value
+	local newValue
+	local optionType = foundOption.type
+
+	if optionType == "integer" then
+		newValue = tonumber(valueArg)
+		if newValue == nil then
+			CONS_Printf(player, "Value must be a number for option '" .. optionName .. "'.")
+			return
+		end
+		if foundOption.min and newValue < foundOption.min then
+			CONS_Printf(player, "Value too low (min: " .. foundOption.min .. ").")
+			return
+		end
+		if foundOption.max and newValue > foundOption.max then
+			CONS_Printf(player, "Value too high (max: " .. foundOption.max .. ").")
+			return
+		end
+	elseif optionType == "enum" then
+		-- first try numeric key
+		local numKey = tonumber(valueArg)
+		if numKey ~= nil and foundOption.choices[numKey] ~= nil then
+			newValue = numKey
+		else
+			-- try matching the label (case-insensitive)
+			local matched = false
+			for k,v in pairs(foundOption.choices) do
+				if tostring(v):lower() == valueArg:lower() then
+					newValue = k
+					matched = true
+					break
+				end
+			end
+			if not matched then
+				CONS_Printf(player, "Invalid enum value for '" .. optionName .. "'. Choices are:")
+				for k,v in pairs(foundOption.choices) do
+					CONS_Printf(player, tostring(k) .. " = " .. tostring(v))
+				end
+				return
+			end
+		end
+	else
+		-- fallback for string or other types
+		newValue = valueArg
+	end
+
+	-- Apply to this player's kombioptions
+	if not player.kombioptions then
+		if player == consoleplayer then
+			player.kombioptions = loadTableFromFile(KOMBI_OPTIONS_FILE, defaultKombiOptions)
+		else
+			player.kombioptions = {}
+			for k,v in pairs(defaultKombiOptions) do player.kombioptions[k] = v end
+		end
+	end
+
+	player.kombioptions[foundOption.option] = newValue
+
+	-- If consoleplayer, broadcast via NetXCmd
+	if player == consoleplayer then
+		COM_BufInsertText(player, "ko " .. serializeOptions(player.kombioptions))
+		saveOptions(player)
+	end
+
+	CONS_Printf(player, "Set option '" .. optionName .. "' to " .. tostring(newValue))
+end)
+
 addHook("PreThinkFrame", function()
 	for player in players.iterate() do
 		if modeattacking or metalrecording or marathonmode then continue end
@@ -920,7 +1118,7 @@ addHook("PreThinkFrame", function()
 		if input > 25 and player.old_forwardmove <= 25 then
 			if player.kombimenucursors[page] > 0 then
 				player.kombimenucursors[page] = player.kombimenucursors[page] - 1
-				if sasounds
+				if sasounds then
 					S_StartSound(nil, sfx_kmenu2, player)
 				else
 					S_StartSound(nil, sfx_menu1, player)
@@ -928,7 +1126,7 @@ addHook("PreThinkFrame", function()
 			end
 		elseif input < -25 and player.old_forwardmove >= -25 then
 			player.kombimenucursors[page] = player.kombimenucursors[page] + 1
-			if sasounds
+			if sasounds then
 				S_StartSound(nil, sfx_kmenu2, player)
 			else
 				S_StartSound(nil, sfx_menu1, player)
@@ -942,7 +1140,7 @@ addHook("PreThinkFrame", function()
 				if menu_options[newPage] then
 					player.kombimenupage = newPage
 					player.kombimenucursors[newPage] = 0
-					if sasounds
+					if sasounds then
 						S_StartSound(nil, sfx_kmenu2, player)
 					else
 						S_StartSound(nil, sfx_menu1, player)
@@ -953,7 +1151,7 @@ addHook("PreThinkFrame", function()
 				if newPage >= 1 and menu_options[newPage] then
 					player.kombimenupage = newPage
 					player.kombimenucursors[newPage] = 0
-					if sasounds
+					if sasounds then
 						S_StartSound(nil, sfx_kmenu2, player)
 					else
 						S_StartSound(nil, sfx_menu1, player)
@@ -1028,7 +1226,7 @@ addHook("PreThinkFrame", function()
 						else
 							K_SetOption(player, option.option, newValue)
 						end
-						if sasounds
+						if sasounds then
 							S_StartSound(nil, sfx_kmenu2, player)
 						else
 							S_StartSound(nil, sfx_menu1, player)

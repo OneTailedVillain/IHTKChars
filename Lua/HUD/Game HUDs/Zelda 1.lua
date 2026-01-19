@@ -3,6 +3,8 @@
 
 local cachePatch = _K_HELPERS.cachePatch
 
+---@param v videolib
+---@param player player_t
 local function ZeldaNESHUD(v, player)
     if not player or not player.kzelda then return end
     local heartParts = 2 -- half-heart system

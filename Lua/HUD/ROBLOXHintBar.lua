@@ -1,4 +1,31 @@
-K_SetupFont("HLARL", 0, 4)
+-- Compatibility wrapper: maps old CustomFontString(...) -> drawInFont(...)
+local function CustomFontString(v, x, y, str, fontName, flags, align, scale, color)
+	-- Basic guards / defaults
+	if type(flags) ~= "number" then flags = 0 end
+	if type(align) ~= "string" then align = nil end
+
+	if scale == nil then
+		-- convert integer coords to fixed point
+		x = (x or 0) * FRACUNIT
+		y = (y or 0) * FRACUNIT
+		scale = FRACUNIT
+	end
+
+	local cmap = nil
+	if color ~= nil then
+		cmap = v.getColormap(nil, color)
+	end
+
+	-- Ensure the string is a string
+	str = tostring(str or "")
+
+	-- Call drawInFont with the mapped arguments
+	if type(drawInFont) == "function" then
+		drawInFont(v, x, y, scale, fontName, str, flags, align, cmap, nil, nil, nil)
+	else
+		error("drawInFont is not available -- ensure HUDLib is loaded before calling CustomFontString()")
+	end
+end
 
 kombi.hints = {
 	kombiTut = {
@@ -6,6 +33,10 @@ kombi.hints = {
 	}
 }
 
+---Function to resolve certain "key" strings
+---@param str string
+---@param player player_t
+---@return string|boolean
 local function resolveHintKeys(str, player)
 	local commandToGC = {
 		KFORWARD  = GC_FORWARD,
@@ -42,8 +73,11 @@ local function resolveHintKeys(str, player)
 	end))
 end
 
+---@param tbl table
+---@param path string
+---@return string
 local function resolveHintPath(tbl, path)
-	if not path then return nil end
+	if not path then return "" end
 	for key in path:gmatch("[^%.]+") do
 		if type(tbl) ~= "table" then return tbl end
 		tbl = rawget(tbl, key)
@@ -51,6 +85,8 @@ local function resolveHintPath(tbl, path)
 	return tbl
 end
 
+---@param v videolib
+---@param player player_t
 local function doSigmaROBLOXHint(v, player)
 	local scoreText = ""
 /*
@@ -70,7 +106,7 @@ local function doSigmaROBLOXHint(v, player)
 	if scoreText == nil or scoreText == "" then return end
 
 	v.drawFill(INT16_MIN, 0, UINT16_MAX, 8, 31|V_SNAPTOTOP)
-	customhud.CustomFontString(v, FRACUNIT*160, -FRACUNIT, scoreText, "HLARL", V_SNAPTOTOP, "center", FRACUNIT/3, SKINCOLOR_SILVER)
+	CustomFontString(v, FRACUNIT*160, -FRACUNIT, scoreText, "HLARL", V_SNAPTOTOP, "center", FRACUNIT/3, SKINCOLOR_SILVER)
 end
 
 customhud.AddItem("robloxhint", "GenericKombi", doSigmaROBLOXHint, "game", 2)

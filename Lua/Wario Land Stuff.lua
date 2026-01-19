@@ -1,23 +1,24 @@
 local function SafeFreeSlot(...)
 	for _,slot in ipairs({...}) do
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 local function SpawnCoins(mo, count)
-	if count >= 500
-		local coin = P_SpawnMobjFromMobj(mo,0,0,0,MT_WARIOLAND500COIN)
+	local coin
+	if count >= 500 then
+		coin = P_SpawnMobjFromMobj(mo,0,0,0,MT_WARIOLAND500COIN)
 		mo.spawning = $ - 500
-	elseif count >= 100
-		local coin = P_SpawnMobjFromMobj(mo,0,0,0,MT_WARIOLAND100COIN)
+	elseif count >= 100 then
+		coin = P_SpawnMobjFromMobj(mo,0,0,0,MT_WARIOLAND100COIN)
 		mo.spawning = $ - 100
-	elseif count >= 50
-		local coin = P_SpawnMobjFromMobj(mo,0,0,0,MT_WARIOLAND50COIN)
+	elseif count >= 50 then
+		coin = P_SpawnMobjFromMobj(mo,0,0,0,MT_WARIOLAND50COIN)
 		mo.spawning = $ - 50
-	elseif count >= 10
-		local coin = P_SpawnMobjFromMobj(mo,0,0,0,MT_WARIOLAND10COIN)
+	elseif count >= 10 then
+		coin = P_SpawnMobjFromMobj(mo,0,0,0,MT_WARIOLAND10COIN)
 		mo.spawning = $ - 10
 	end
-	if coin
+	if coin then
 		coin.angle = mo.angle-ANGLE_180
 	end
 end
@@ -40,7 +41,7 @@ SKINCOLOR_KOMBI_FIREFLOWER,
 SKINCOLOR_GREEN,
 }
 
-if not srb2p
+if not srb2p then
 rawset(_G, "coinlist", {
 	[MT_BLUECRAWLA] = 20,
 	[MT_REDCRAWLA] = 50,
@@ -89,9 +90,7 @@ SafeFreeSlot("sfx_wl4dmg","sfx_whurt0","sfx_whurt1","sfx_whurt2","sfx_whurt3","s
 "S_KMM_SMALLWEAPON","S_KMM_BIGWEAPON","S_KMM_SMALLHEALTH","S_KMM_BIGHEALTH",
 "SPR_KMMPICKUP",
 "S_KEYZERASLEEP","S_KEYZERAWAKE","MT_KEYZER","SPR_WLKI","sfx_keyzer","MT_KEYZERFOLLOW","S_KOMBIHIDE",
-"sfx_saexpl",
-"sfx_sgood1","sfx_sgood2","sfx_sgood3","sfx_sgood4","sfx_sgood5","sfx_sgood6",
-"sfx_shurt1","sfx_shurt2","sfx_shurt3","sfx_shurt4","sfx_kmmdmg",
+"sfx_saexpl","sfx_kmmdmg",
 "S_PLAY_REALLYCOOLANDING","sfx_kfstoo",
 "MT_KOMBI_ENEMYSTUN")
 
@@ -339,121 +338,80 @@ states[S_WARIDISP] = {
 }
 end
 
-rawset(_G, "cv_kombiwl4spawnhp", CV_RegisterVar({
-	name = "k_wl4spawnhealth",
-	defaultvalue = 0,
-	flags = CV_SAVE|CV_SHOWMODIF|CV_NETVAR,
-	PossibleValue = {MIN = 0, MAX = 64},
-}))
-
-rawset(_G, "cv_kombiwlsihearts", CV_RegisterVar({
-	name = "k_wlsimaxhearts",
-	defaultvalue = 5,
-	flags = CV_SAVE|CV_SHOWMODIF|CV_NETVAR,
-	PossibleValue = {MIN = 1, MAX = 10},
-}))
-
 rawset(_G, "kombiglobalhint", "")
 
-local skin = "kombi"
 local shieldtake = true
 local hitsound = sfx_wl4dmg
-local healthbar = 1
+
+---@param player player_t
 addHook("PlayerSpawn", function(player)
-	player.kombimode = 0
+	player.kombi.mode = 0
 	player.keyzerfollow = P_SpawnMobjFromMobj(player.realmo,0,0,0,MT_KEYZERFOLLOW)
 	player.keyzerfollow.target = player.realmo
-	player.kombismwpowerupstate = "small"
+	player.kombi.smwpowerupstate = "small"
 	player.kombi = $ or {}
 	K_ResetWLTransformation(player.realmo)
 end)
 
+---@param player player_t
 addHook("PlayerThink", function(player)
-	if not player.mo return end
-	if player.powers[pw_invulnerability] > 1
-		local index = (((invulntics-player.powers[pw_invulnerability])/3)%#fireflowermap)+1
-		player.mo.color = fireflowermap[index]
-	elseif player.powers[pw_invulnerability] == 1
-		player.mo.color = kombiSMWItems[player.kombismwpowerupstate].prefcolor or player.skincolor
-	end
-	if kombiwhogetswl4stuff[player.mo.skin] == "smw"
-		if player.kombismwpowerupstate == "small" and K_GetSetting(player, "enableHealthSystem") then
-			player.charflags = $|SF_NOJUMPSPIN
-			player.charflags = $|SF_NOJUMPDAMAGE
-			player.mo.eflags = $&~MFE_FORCESUPER
-		else
-			if not (skins[player.mo.skin].flags & SF_NOJUMPSPIN)
-				player.charflags = $&~SF_NOJUMPSPIN
+	if not player.mo then return end
+	if player.mo.skin == "shayde" then
+		if player.powers[pw_invulnerability] > 1 then
+			local index = (((invulntics-player.powers[pw_invulnerability])/3)%#fireflowermap)+1
+			player.mo.color = fireflowermap[index]
+		elseif player.powers[pw_invulnerability] == 1 then
+			player.mo.color = kombiSMWItems[player.kombi.smwpowerupstate].prefcolor or player.skincolor
+		end
+		if kombi.getGameID(player.mo.skin) == "smw" then
+			if player.kombi.smwpowerupstate == "small" and K_GetSetting(player, "enableHealthSystem") then
+				player.charflags = $|SF_NOJUMPSPIN
+				player.charflags = $|SF_NOJUMPDAMAGE
+				player.mo.eflags = $&~MFE_FORCESUPER
+			else
+				if not (skins[player.mo.skin].flags & SF_NOJUMPSPIN) then
+					player.charflags = $&~SF_NOJUMPSPIN
+				end
+				if not (skins[player.mo.skin].flags & SF_NOJUMPDAMAGE) then
+					player.charflags = $&~SF_NOJUMPDAMAGE
+				end
+				player.mo.eflags = $|MFE_FORCESUPER
 			end
-			if not (skins[player.mo.skin].flags & SF_NOJUMPDAMAGE)
-				player.charflags = $&~SF_NOJUMPDAMAGE
-			end
-			player.mo.eflags = $|MFE_FORCESUPER
 		end
 	end
-	if player.kombi.minihearts == nil player.kombi.minihearts = 0 end
-	if not player.wl4score player.wl4score = 0 end
-	if player.rblxouchclock
+	if not player.wl4score then player.wl4score = 0 end
+	if player.rblxouchclock then
 		player.rblxouchclock = $-1
 	end
-	if player.smswater == nil player.smswater = 100*FRACUNIT end
-	if player.kombi.health == nil and kombiwhogetswl4stuff[player.realmo.skin]
-		if ultimatemode
-			player.kombi.minihearts = 0
-			player.kombi.health = 1
-		else
-			if kombiwhogetswl4stuff[player.realmo.skin] == "wlsi"
-				player.kombi.health = cv_kombiwlsihearts.value*2
-				player.kombi.minihearts = -32768
-			elseif kombiwhogetswl4stuff[player.realmo.skin] == "sms"
-				player.kombi.health = 8
-				player.kombi.minihearts = -32768
-			elseif kombiwhogetswl4stuff[player.realmo.skin] == "lbn"
-				player.kombi.health = kombilbninjagostats[kombiunitmapping[player.mo.skin][1]][kombiunitmapping[player.mo.skin][2]][1]
-				player.kombi.minihearts = -32768
-			elseif kombiwhogetswl4stuff[player.realmo.skin] == "wl4"
-				if (mapheaderinfo[gamemap].bonustype == 1)
-					player.kombi.health = K_GetSetting(player, "maxHealthWL4")
-					player.kombi.minihearts = -32768
-				else
-					player.kombi.minihearts = 0
-					player.kombi.health = (K_GetSetting(player, "spawnHealthWL4") or K_GetSetting(player, "maxHealthWL4")/2) or 1
-				end
-			end
-		end
-		if player.kombi.minihearts == nil player.kombi.minihearts = -32768 end
-	end
-	if player.rblxmaxhp == nil player.rblxmaxhp = 100 return end
-	if player.rblxhp == nil or (player.rblxhp <= 0 and ((player.playerstate & PST_LIVE) or (player.playerstate & PST_REBORN)))
+	if player.smswater == nil then player.smswater = 100*FRACUNIT end
+	if player.rblxmaxhp == nil then player.rblxmaxhp = 100 return end
+	if player.rblxhp == nil or (player.rblxhp <= 0 and ((player.playerstate & PST_LIVE) or (player.playerstate & PST_REBORN))) then
 		player.rblxhp = player.rblxmaxhp*FRACUNIT
 	end
-	if not player.keyzerfollow
+	if not player.keyzerfollow then
 		player.keyzerfollow = P_SpawnMobjFromMobj(player.realmo,0,0,0,MT_KEYZERFOLLOW)
 		player.keyzerfollow.target = player.realmo
 	end
-	if player.realmo and not kombiwhogetswl4stuff[player.realmo.skin] == "wlsi"
-	and player.kombi.health > K_GetSetting(player, "maxHealthWL4")
-		player.kombi.health = K_GetSetting(player, "maxHealthWL4")
+	if player.realmo and not (kombi.getGameID(player.realmo.skin) == "wlsi")
+	and player.kombi.health > player.kombi.maxhealth then
+		player.kombi.health = player.kombi.maxhealth
 	end
-	if player.realmo and kombiwhogetswl4stuff[player.realmo.skin]
+	if player.realmo and kombi.getGameID(player.realmo.skin)
 	and player.kombi.minihearts
 	and player.kombi.minihearts > 7
 	and player.kombi.health
-	and player.kombi.health < K_GetSetting(player, "maxHealthWL4")
+	and player.kombi.health < player.kombi.maxhealth then
 		player.kombi.health = $ + 1
 		player.kombi.minihearts = $ - 8
 	end
-	if player.kombi.minihearts and player.kombi.minihearts > 8
+	if player.kombi.minihearts and player.kombi.minihearts > 8 then
 		player.kombi.minihearts = 8
 	end
-	if (maptol & TOL_NIGHTS)
+	if (maptol & TOL_NIGHTS) then
 		player.kombi.health = 8
 	end
 end)
 
-local actualhealth
-local xpos
-local ypos
 local minrings = 2
 
 function A_HLExplode(actor, range)
@@ -478,28 +436,17 @@ end
 
 local kombiCustomHitBuffer = flashingtics
 
+---@param player player_t
 addHook("PlayerThink", function(player)
-	if not player.mo return end
-	/*
-	if player.wl4score-req >= 0
-		player.kombicrownbonus = 4
-	elseif player.wl4score-(req/2) >= 0
-		player.kombicrownbonus = 2
-	elseif player.wl4score-(req/4) >= 0
-		player.kombicrownbonus = 1
-	else
-		player.kombicrownbonus = 0
-	end
-	*/
-	-- print(player.mo.momz)
-	if not player.mo.firedelay and player.mo.turns and player.mo.turns == 4
+	if not player.mo then return end
+	if not player.mo.firedelay and player.mo.turns and player.mo.turns == 4 then
 		player.mo.firedelay = 4*TICRATE
 		player.mo.turns = 5
 		player.kombi.speedcap = true
 		player.normalspeed = skins[player.realmo.skin].normalspeed/10
 	end
-	if player.mo.turns and player.mo.turns > 4
-		if player.mo.firedelay == 0
+	if player.mo.turns and player.mo.turns > 4 then
+		if player.mo.firedelay == 0 then
 			player.mo.transformation = 0
 			player.mo.turns = 0
 			player.mo.color = skins[player.realmo.skin].prefcolor
@@ -508,22 +455,22 @@ addHook("PlayerThink", function(player)
 			player.normalspeed = skins[player.realmo.skin].normalspeed
 		end
 	end
-	if player.mo.firedelay player.mo.firedelay = $-1 end
-	if not player.realmo.transformation
+	if player.mo.firedelay then player.mo.firedelay = $-1 end
+	if not player.realmo.transformation then
 		player.realmo.transformation = 0
 	end
-	if not player.leveltimeadd
+	if not player.leveltimeadd then
 		player.leveltimeadd = 0
 	end
-	if player.mo.transformation == TR_FIRE and player.mo.turns and player.mo.turns <= 4
-		if ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) and not player.mo.state == S_PLAY_RUN player.mo.state = S_PLAY_RUN end
+	if player.mo.transformation == TR_FIRE and player.mo.turns and player.mo.turns <= 4 then
+		if ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) and not player.mo.state == S_PLAY_RUN then player.mo.state = S_PLAY_RUN end
 		player.drawangle = player.mo.fireangle
 		P_InstaThrust(player.mo,player.mo.fireangle,30*FRACUNIT)
-	elseif player.mo.transformation == TR_FLAT
-		if not ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo))
+	elseif player.mo.transformation == TR_FLAT then
+		if not ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) then
 			player.mo.momz = $ - (P_GetMobjGravity(player.mo)/3)
 		end
-		if kombi.charDefs[player.mo.skin].squashAndStretch
+		if kombi.charDefs[player.mo.skin].squashAndStretch then
 			player.realmo.spriteyscale = $/4 -- always reset before we run this
 			player.realmo.spritexscale = 5*$/3
 		else
@@ -533,14 +480,14 @@ addHook("PlayerThink", function(player)
 		player.normalspeed = 1*skins[player.realmo.skin].normalspeed/3
 		player.kombi.speedcap = true
 	end
-	if ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) and player.mo.transformation == TR_ZOMBIE
+	if ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) and player.mo.transformation == TR_ZOMBIE then
 		player.mo.transformation = TR_ZOMBIEACTIVE
 	end
-	if player.mo.transformation == TR_FIRE
+	if player.mo.transformation == TR_FIRE then
 		player.mo.color = SKINCOLOR_KOMBIAKAI
 	end
-	if player.mo.transformation == TR_ZOMBIE or player.mo.transformation == TR_ZOMBIEACTIVE
-		if player.mo.transformation == TR_ZOMBIE
+	if player.mo.transformation == TR_ZOMBIE or player.mo.transformation == TR_ZOMBIEACTIVE then
+		if player.mo.transformation == TR_ZOMBIE then
 			player.mo.momx = 0
 			player.mo.momy = 0
 		end
@@ -548,14 +495,14 @@ addHook("PlayerThink", function(player)
 		player.normalspeed = skins[player.realmo.skin].normalspeed/7
 		player.mo.color = SKINCOLOR_GREEN
 	end
-	if player.mo.transformation == TR_PUFFY
+	if player.mo.transformation == TR_PUFFY then
 		P_SetObjectMomZ(player.mo, FRACUNIT*4, false)
 		player.kombi.speedcap = true
 		player.normalspeed = skins[player.realmo.skin].normalspeed/7
-		if player.mo.subsector.sector
+		if player.mo.subsector.sector then
 			local sector = player.mo.subsector.sector
-			if P_MobjFlip(player.mo) > 0
-				if player.mo.z+player.mo.height >= sector.ceilingheight
+			if P_MobjFlip(player.mo) > 0 then
+				if player.mo.z+player.mo.height >= sector.ceilingheight then
 					K_ResetWLTransformation(player.mo)
 				end
 			else
@@ -563,15 +510,15 @@ addHook("PlayerThink", function(player)
 			end
 		end
 	end
-	if (player.realmo.eflags & MFE_UNDERWATER) and player.mo.transformation
+	if (player.realmo.eflags & MFE_UNDERWATER) and player.mo.transformation then
 		K_ResetWLTransformation(player.mo)
 	end
-	if player.kmbiinstaclock
+	if player.kmbiinstaclock then
 		player.kmbiinstaclock = $-1
-		if player.kombismwpowerupstate == "small"
-			if player.kmbiinstaclock > 0
+		if player.kombi.smwpowerupstate == "small" then
+			if player.kmbiinstaclock > 0 then
 				player.mo.state = S_PLAY_ROLL
-				if not (skins[player.mo.skin].flags & SF_NOJUMPDAMAGE)
+				if not (skins[player.mo.skin].flags & SF_NOJUMPDAMAGE) then
 					player.charflags = $&~SF_NOJUMPDAMAGE
 					player.pflags = $&~PF_NOJUMPDAMAGE
 				end
@@ -611,10 +558,17 @@ addHook("PlayerThink", function(player)
 	end
 end)
 
+---comment
+---@param target mobj_t
+---@param inf mobj_t|nil
+---@param source mobj_t|nil
+---@param dmg integer
+---@param dmgType integer
+---@return boolean
 addHook("ShouldDamage", function(target, inf, source, dmg, dmgType)
 	if target.player.powers[pw_carry] then return end
 	if dmgType == DMG_CRUSHED then
-		if not target.transformation
+		if not target.transformation then
 			S_StartSound(target, P_RandomRange(sfx_whurt0,sfx_whurt7))
 			S_StartSound(target, sfx_wltran)
 			target.transformation = TR_FLAT
@@ -622,18 +576,14 @@ addHook("ShouldDamage", function(target, inf, source, dmg, dmgType)
 		end
 		return false
 	end
-	if target.player.kmbiinstaclock
+	if target.player.kmbiinstaclock then
 		return false
 	end
 end, MT_PLAYER)
 
-rawset(_G, "kombisfxbank", { -- voicebanks
-	["kombi"] = {
-				pain = {sfx_shurt1,sfx_shurt2,sfx_shurt3,sfx_shurt4},
-				cheer = {sfx_sgood1,sfx_sgood2,sfx_sgood3,sfx_sgood4,sfx_sgood5,sfx_sgood6},
-				},
-}) -- Avaryce doesn't need it since we default to WL4 anyway
 
+---@param player player_t
+---@param rings integer
 local function P_AdventureRingBurst(player, rings)
 	if not rings then return end -- No rings to burst, exit early
 
@@ -679,8 +629,9 @@ end
 
 -- Helper: Play pain sound based on skin's sound bank
 local function playPainSound(target)
-	if kombisfxbank[target.skin] then
-		S_StartSound(target, kombisfxbank[target.skin].pain[P_RandomRange(1, #kombisfxbank[target.skin].pain)])
+	local sfxBank = kombi.getSfxBank(target.skin)
+	if sfxBank and sfxBank.pain then
+		S_StartSound(target, sfxBank.pain[P_RandomRange(1, #sfxBank.pain)])
 	else
 		S_StartSound(target, P_RandomRange(sfx_whurt0, sfx_whurt7))
 	end
@@ -696,7 +647,7 @@ end
 -- Helper: Calculate damage based on object properties; divisor and default damage are parameters.
 local function calculateDamage(inf, divisor, defaultDamage)
 	if inf and inf.valid and FixedMul(inf.radius * 2, inf.height) / divisor > 0 then
-		return max(1, FixedSqrt(FixedMul(inf.radius * 2, inf.height) / divisor))
+		return max(1, FixedSqrt(FixedMul(inf.radius * 2, inf.height) / divisor)/FRACUNIT)
 	else
 		return defaultDamage
 	end
@@ -738,6 +689,7 @@ local function handleWLSI(target, inf, src, dmgType)
 		P_RemoveShield(target.player)
 	else
 		local damage = calculateDamage(inf, 200, 3)
+		print(damage, target.player.kombi.health)
 		target.player.kombi.health = target.player.kombi.health - damage
 		target.player.powers[pw_flashing] = 50
 		P_DoPlayerPain(target.player, src, inf)
@@ -745,7 +697,7 @@ local function handleWLSI(target, inf, src, dmgType)
 		P_PlayerEmeraldBurst(target.player, false)
 		P_PlayerWeaponAmmoBurst(target.player)
 		P_PlayerFlagBurst(target.player, false)
-		if target.player.kombi.health <= 0 and target.player.kombi.minihearts < 8 then
+		if target.player.kombi.health <= 0 then
 			P_KillMobj(target, inf, src)
 		elseif target.player.kombi.health == 1 then
 			target.player.leveltimeadd = leveltime % 53
@@ -768,7 +720,7 @@ local function handleSMW(target, inf, src, dmgType)
 		P_PlayerEmeraldBurst(target.player, false)
 		P_PlayerWeaponAmmoBurst(target.player)
 		P_PlayerFlagBurst(target.player, false)
-		if target.player.kombismwpowerupstate == "small" then
+		if target.player.kombi.smwpowerupstate == "small" then
 			if target.player.rings <= minrings then
 				P_KillMobj(target, inf, src)
 			else
@@ -892,21 +844,14 @@ local soundignorelist = {
 -- Main hook for player damage
 addHook("MobjDamage", function(target, inf, src, dmg, dmgType)
 	-- Early out: Not part of the mod in the first place
-	if not kombiwhogetswl4stuff[target.skin] then return end
+	if not kombi.getGameID(target.skin) then return end
 
 	-- Early out: NiGHTS mode is active
 	if (target.player.powers[pw_carry] == CR_NIGHTSMODE or target.player.powers[pw_carry] == CR_NIGHTSFALL) then return end
 
-	if target.player.kombi and target.player.kombi.hitbuffer then
-		-- target.state = S_PLAY_FALL
-		return true
-	end
-	target.player.kombi =  $ or {}
-	target.player.kombi.hitbuffer = TICRATE*2
-
 	-- Early out: Spike damage during spinjumping
 	if dmgType == DMG_SPIKE and target.player.spinjumping and abs(target.momz) >= 3 * FRACUNIT then
-		if target.player.kombispinabil == "rico" then
+		if target.player.kombi.bouncedelay then
 			P_SetObjectMomZ(target, min(60*FRACUNIT, (abs(target.momz)-22*FRACUNIT)*3), false)
 			target.player.footstoolhitlag = TICRATE * 17 / 57
 			target.state = S_PLAY_REALLYCOOLANDING
@@ -921,9 +866,17 @@ addHook("MobjDamage", function(target, inf, src, dmg, dmgType)
 		return true
 	end
 
+	if target.player.kombi and target.player.kombi.hitbuffer then
+		-- target.state = S_PLAY_FALL
+		return true
+	end
+	target.player.kombi =  $ or {}
+	target.player.kombi.hitbuffer = TICRATE*2
 
 	target.punchtime = 0
 	target.headbashing = 0
+	target.punching = false
+	target.player.kombi.speedinc = 0
 
 	-- Early out: Ignore fire damage if already transformed to fire
 	if target.transformation == TR_FIRE and dmgType == DMG_FIRE then
@@ -931,7 +884,7 @@ addHook("MobjDamage", function(target, inf, src, dmg, dmgType)
 	end
 
 	-- WL4 transformation hook - if conditions match, apply transformation and exit
-	if kombiwhogetswl4stuff[target.skin] and not (target.player.powers[pw_super] or target.player.powers[pw_flashing]) then
+	if kombi.getGameID(target.skin) and not (target.player.powers[pw_super] or target.player.powers[pw_flashing]) then
 		if K_GetSetting(target.player, "enableTransformations") and inf and kombimobjtransformations[inf.type] then
 			if K_SetWLTransformation(target, kombimobjtransformations[inf.type]) then
 				playPainSound(target)
@@ -941,13 +894,13 @@ addHook("MobjDamage", function(target, inf, src, dmg, dmgType)
 	end
 
 	-- For non-"rblx"/"smw" types, play a pain sound
-	if not (kombiwhogetswl4stuff[target.skin] == "rblx" or kombiwhogetswl4stuff[target.skin] == "smw" or kombiwhogetswl4stuff[target.skin] == "mm") then
+	if not (kombi.getGameID(target.skin) == "rblx" or kombi.getGameID(target.skin) == "smw" or kombi.getGameID(target.skin) == "mm") then
 		playPainSound(target)
 	end
 
 	-- Handle WL4 health mechanics, if allowed
-	if K_GetSetting(target.player, "enableHealthSystem") and kombiwhogetswl4stuff[target.skin] then
-		local skinType = kombiwhogetswl4stuff[target.skin]
+	if K_GetSetting(target.player, "enableHealthSystem") and kombi.getGameID(target.skin) then
+		local skinType = kombi.getGameID(target.skin)
 		if skinType == "rblx" then
 			handleRBLX(target, inf, src, dmgType)
 		elseif skinType == "wlsi" then
@@ -1001,14 +954,6 @@ addHook("MobjDeath", function(target, inf, src, dmgType)
 	target.player.kombi.health = 0
 end, MT_PLAYER)
 
-addHook("MobjThinker", function(mobj)
-	A_CapeChase(mobj.target,1,0)
-	if mobj.target.player
-		local player = mobj.target.player
-	end
-	mobj.frame = player.kombi.health
-	print("Active!",mobj.x)
-end, MT_WLHEALTHDISP)
 /*
 local bionikDropWeights = {
     { item = nil, weight = 20 },                           -- Nothing (19/128) + 1-up (1/128)
@@ -1066,7 +1011,7 @@ addHook("MobjDeath", function(mo, inf, src)
        then return end
 
 	-- don't allow characters with non-WL4 behaviors to reap the rewards of the privileged
-    if not kombiwhogetswl4stuff[src.skin] then return end
+if not kombi.getGameID(src.skin) then return end
 
 	local player = src.player
 	if player.kombi then
@@ -1074,18 +1019,18 @@ addHook("MobjDeath", function(mo, inf, src)
 	end
 	if (mo.flags & MF_BOSS) then return end
 	-- Don't check for console command in the above "if" to not scam the player out of health if they decide to enable it again like the cowards they are
-	if K_GetSetting(player, "enableHealthSystem") == "On" -- ...But we don't want to keep the auditory information despite this
+	if K_GetSetting(player, "enableHealthSystem") == "On" then -- ...But we don't want to keep the auditory information despite this
 		S_StartSound(mo, sfx_wmhart)
 	end
-	if player.kombi.minihearts != nil player.kombi.minihearts = $+1 end
+	if player.kombi.minihearts != nil then player.kombi.minihearts = $+1 end
 	if player.kombi.minihearts -- do this to make places like the GHZ Armageddon Shield area give you the health it's supposed to
 	and player.kombi.minihearts > 7
 	and player.kombi.health
-	and player.kombi.health < player.kombi.maxhealth
+	and player.kombi.health < player.kombi.maxhealth then
 		player.kombi.health = $ + 1
 		player.kombi.minihearts = 0
 	end
-	if mo.type == MT_PLAYER
+	if mo.type == MT_PLAYER then
 		mo.spawning = mo.player.wl4score
 		mo.player.wl4score = $-mo.spawning
 		repeat
@@ -1098,14 +1043,14 @@ addHook("MobjDeath", function(mo, inf, src)
 		until mo.spawning < 10
 	end
 	local type = mo.type
-	if (src) and (player) and (kombiwhogetswl4stuff[src.skin] or (player.bot and kombiwhogetswl4stuff[player.botleader.realmo.skin])) and not ((type > MT_BUGGLE) and (type < MT_SPINBOBERT_FIRE2))
+	if (src) and (player) and (kombi.getGameID(src.skin) or (player.bot and kombi.getGameID(player.botleader.realmo.skin))) and not ((type > MT_BUGGLE) and (type < MT_SPINBOBERT_FIRE2))
 		and not ((type > MT_COIN) and (type <= MT_SHLEEP))
-		and not (type == MT_FANG)
+		and not (type == MT_FANG) then
 		local flickysfx = P_SpawnMobjFromMobj(mo,0,0,0,MT_THOK)
 		flickysfx.tics,flickysfx.fuse = 60,60 flickysfx.flags2 = MF2_DONTDRAW flickysfx.spriteyscale = 1
 		S_StartSound(flickysfx, sfx_saflik)
 		S_StartSound(flickysfx, sfx_saexpl) -- should be available since X-Tra freeslots before we could potentially even do this
-		if src.skin == "bionik"
+		if src.skin == "bionik" then
 			local drop = getWeightedDrop()
 			if drop then
 				P_SpawnMobjFromMobj(mo, 0, 0, 0, drop)
@@ -1113,7 +1058,7 @@ addHook("MobjDeath", function(mo, inf, src)
 		end
 
 		if not mo.spawnedsaexplosion --Makes the mod stackable and modifyable. You can add it to a MobjSpawn hook for example.
-		and not mo.player --...duh.
+		and not mo.player then --...duh.
 
 			mo.spawnedsaexplosion = true
 			mo.flags2 = $|MF2_DONTDRAW
@@ -1127,15 +1072,15 @@ addHook("MobjDeath", function(mo, inf, src)
 end)
 
 local function CoinThinker(mobj)
-	if mobj.collectwait
+	if mobj.collectwait then
 		mobj.collectwait = $ - 1
 	end
 	mobj.scale = 2*FRACUNIT
 end
 
 local function CoinSpawn(mobj)
-	if not mobj and not mobj.valid return end
-	if not ((mobj.flags2 & MF2_TWOD) or twodlevel)
+	if not mobj and not mobj.valid then return end
+	if not ((mobj.flags2 & MF2_TWOD) or twodlevel) then
 		mobj.angle = FixedAngle(P_RandomRange(0, 359)*FRACUNIT)
 	end
 	P_Thrust(mobj, mobj.angle, 6*FRACUNIT)
@@ -1144,37 +1089,38 @@ local function CoinSpawn(mobj)
 end
 
 local function WariYahoo(mobj)
-	if kombisfxbank[mobj.skin]
-		S_StartSound(mobj, kombisfxbank[mobj.skin].cheer[P_RandomRange(1,#kombisfxbank[mobj.skin].cheer)])
+	local sfxbank = kombi.getSfxBank(mobj.skin)
+	if sfxbank and sfxbank.cheer then
+		S_StartSound(mobj, sfxbank.cheer[P_RandomRange(1,#sfxbank.cheer)])
 	else
 		S_StartSound(mobj, P_RandomRange(sfx_waow0,sfx_waow18))
 	end
 end
 
 addHook("TouchSpecial", function(mobj,toucher) --I swear there's a way to pass custom arguments to these that i just don't know about
-	if not kombiwhogetswl4stuff[toucher.skin] or mobj.collectwait return true end
-	if not toucher.player.botleader toucher.player.wl4score = $+10 else toucher.player.botleader.wl4score = $+10 end
+	if not kombi.getGameID(toucher.skin) or mobj.collectwait then return true end
+	if not toucher.player.botleader then toucher.player.wl4score = $+10 else toucher.player.botleader.wl4score = $+10 end
 	S_StartSound(toucher, sfx_wlcoi1)
 	mobj.state = S_NULL
 end, MT_WARIOLAND10COIN)
 
 addHook("TouchSpecial", function(mobj,toucher)
-	if not kombiwhogetswl4stuff[toucher.skin] or mobj.collectwait return true end
-	if not toucher.player.botleader toucher.player.wl4score = $+50 else toucher.player.botleader.wl4score = $+50 end
+	if not kombi.getGameID(toucher.skin) or mobj.collectwait then return true end
+	if not toucher.player.botleader then toucher.player.wl4score = $+50 else toucher.player.botleader.wl4score = $+50 end
 	S_StartSound(toucher, sfx_wlcoi2)
 	mobj.state = S_NULL
 end, MT_WARIOLAND50COIN)
 
 addHook("TouchSpecial", function(mobj,toucher)
-	if not kombiwhogetswl4stuff[toucher.skin] or mobj.collectwait return true end
-	if not toucher.player.botleader toucher.player.wl4score = $+100 else toucher.player.botleader.wl4score = $+100 end
+	if not kombi.getGameID(toucher.skin) or mobj.collectwait then return true end
+	if not toucher.player.botleader then toucher.player.wl4score = $+100 else toucher.player.botleader.wl4score = $+100 end
 	S_StartSound(toucher, sfx_wlcoi3)
 	mobj.state = S_NULL
 end, MT_WARIOLAND100COIN)
 
 addHook("TouchSpecial", function(mobj,toucher)
-	if not kombiwhogetswl4stuff[toucher.skin] or mobj.collectwait return true end
-	if not toucher.player.botleader toucher.player.wl4score = $+500 else toucher.player.botleader.wl4score = $+500 end
+	if not kombi.getGameID(toucher.skin) or mobj.collectwait then return true end
+	if not toucher.player.botleader then toucher.player.wl4score = $+500 else toucher.player.botleader.wl4score = $+500 end
 	S_StartSound(toucher, sfx_wlcoi4)
 	mobj.state = S_NULL
 end, MT_WARIOLAND500COIN)
@@ -1189,26 +1135,26 @@ addHook("MobjThinker", CoinThinker, MT_WARIOLAND100COIN)
 addHook("MobjThinker", CoinThinker, MT_WARIOLAND500COIN)
 
 addHook("TouchSpecial", function(mobj,toucher)
-	if not toucher.player return true end
-	if not toucher.player.kombimm or mobj.collectwait return true end
-	if toucher.player.kombimm.curpips >= toucher.player.kombimm.maxpips return true end
+	if not toucher.player then return true end
+	if not toucher.player.kombimm or mobj.collectwait then return true end
+	if toucher.player.kombimm.curpips >= toucher.player.kombimm.maxpips then return true end
 	toucher.player.kombimm.curpips = $+2
 	mobj.state = S_NULL
 end, MT_KMM_SMALLHEALTH)
 
 addHook("TouchSpecial", function(mobj,toucher)
-	if not toucher.player return true end
-	if not toucher.player.kombimm or mobj.collectwait return true end
-	if toucher.player.kombimm.curpips >= toucher.player.kombimm.maxpips return true end
+	if not toucher.player then return true end
+	if not toucher.player.kombimm or mobj.collectwait then return true end
+	if toucher.player.kombimm.curpips >= toucher.player.kombimm.maxpips then return true end
 	toucher.player.kombimm.curpips = $+10
 	mobj.state = S_NULL
 end, MT_KMM_BIGHEALTH)
 
 addHook("TouchSpecial", function(mobj,toucher)
-	if not toucher.player return true end
-	if not toucher.player.kombimm or mobj.collectwait return true end
-	if KMM_WpnStats[toucher.player.kombimm.weapon].energy < 1 return true end
-	if toucher.player.kombimm.ammo[toucher.player.kombimm.weapon] >= KMM_WpnStats[toucher.player.kombimm.weapon].energy return true end
+	if not toucher.player then return true end
+	if not toucher.player.kombimm or mobj.collectwait then return true end
+	if KMM_WpnStats[toucher.player.kombimm.weapon].energy < 1 then return true end
+	if toucher.player.kombimm.ammo[toucher.player.kombimm.weapon] >= KMM_WpnStats[toucher.player.kombimm.weapon].energy then return true end
 	local refill = 2
 	refill = FixedMul($, FixedDiv(KMM_WpnStats[toucher.player.kombimm.weapon].energy, 28))
 	toucher.player.kombimm.ammo[toucher.player.kombimm.weapon] = $+refill
@@ -1216,10 +1162,10 @@ addHook("TouchSpecial", function(mobj,toucher)
 end, MT_KMM_SMALLWEAPON)
 
 addHook("TouchSpecial", function(mobj,toucher)
-	if not toucher.player return true end
-	if not toucher.player.kombimm or mobj.collectwait return true end
-	if KMM_WpnStats[toucher.player.kombimm.weapon].energy < 1 return true end
-	if toucher.player.kombimm.ammo[toucher.player.kombimm.weapon] >= KMM_WpnStats[toucher.player.kombimm.weapon].energy return true end
+	if not toucher.player then return true end
+	if not toucher.player.kombimm or mobj.collectwait then return true end
+	if KMM_WpnStats[toucher.player.kombimm.weapon].energy < 1 then return true end
+	if toucher.player.kombimm.ammo[toucher.player.kombimm.weapon] >= KMM_WpnStats[toucher.player.kombimm.weapon].energy then return true end
 	local refill = 10
 	refill = FixedMul($, FixedDiv(KMM_WpnStats[toucher.player.kombimm.weapon].energy, 28))
 	toucher.player.kombimm.ammo[toucher.player.kombimm.weapon] = $+refill
@@ -1232,7 +1178,7 @@ local function MMPickupSpawn(mobj)
 end
 
 local function MMPickupThinker(mobj)
-	if mobj.collectwait
+	if mobj.collectwait then
 		mobj.collectwait = $ - 1
 	end
 	mobj.scale = 2*FRACUNIT

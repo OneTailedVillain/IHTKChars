@@ -1,17 +1,18 @@
-local LIGHTSPEED_HOLD_THRESHOLD = 100  -- how long spindash must be held before dash is dashable
+local LIGHTSPEED_HOLD_THRESHOLD = 70  -- how long spindash must be held before dash is dashable
+local MAX_SPINDASH_HOLD_TIME = 5*TICRATE -- how long you can hold the Spindash before you go back to standing
 local LIGHTSPEED_DASH_DURATION = 7	 -- duration of pre-dash thrust phase
 
 rawset(_G, 'L_FixedDecimal', function(str,maxdecimal)
-	if str == nil or tostring(str) == nil
+	if str == nil or tostring(str) == nil then
 		return '<invalid FixedDecimal>'
 	end
 	local number = tonumber(str)
 	maxdecimal = ($ != nil) and $ or 3
-	if tonumber(str) == 0 return '0' end
+	if tonumber(str) == 0 then return '0' end
 	local polarity = abs(number)/number
 	local str_polarity = (polarity < 0) and '-' or ''
 	local str_whole = tostring(abs(number/FRACUNIT))
-	if maxdecimal == 0
+	if maxdecimal == 0 then
 		return str_polarity..str_whole
 	end
 	local decimal = number%FRACUNIT
@@ -27,8 +28,8 @@ end)
 Kombi should switch from 12-80 FRACUNITs in SA1 style to 14-70 FRACUNITs in SRB2 style
 */
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+	for _,slot in ipairs({...}) do
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 
@@ -127,7 +128,8 @@ spr2defaults[SPR2_CRCH] = SPR2_LAND
 local function ensureTimers(player, forced)
 	if not player.kombi.lsdclocks or forced then
 		player.kombi.lsdclocks = {
-			holdTimer = 0,	   -- countdown until dashable
+			lsdHoldTimer = 0,	   -- countdown until light speed dash is usable
+			spindashHoldTimer = 0,  -- how long spindash has been held
 			dashTimer = 0,	   -- pre-dash thrust duration
 			dashable = false,	-- whether light-speed dash is available
 		}
@@ -181,17 +183,17 @@ local classichudmap = {
 
 local function K_SetCDFXLatch(player, entry)
 	local isCD = CV_FindVar("classic_hud") and classichudmap[CV_FindVar("classic_hud").value] == "CD"
-	if K_GetSetting(player, "cdStyleFX") == 2
+	if K_GetSetting(player, "cdStyleFX") == 2 then
 		entry["cdfx"] = true
-	elseif K_GetSetting(player, "cdStyleFX") == 1 and isCD
+	elseif K_GetSetting(player, "cdStyleFX") == 1 and isCD then
 		entry["cdfx"] = true
-	elseif K_GetSetting(player, "cdStyleFX") == 0
+	elseif K_GetSetting(player, "cdStyleFX") == 0 then
 		entry["cdfx"] = false
 	end
 end
 
 local function K_GetAbils(player, map)
-	if mapheaderinfo[map]["shaydeprefabilset"] and shaydeAbilityMap[mapheaderinfo[map]["shaydeprefabilset"]]
+	if mapheaderinfo[map]["shaydeprefabilset"] and shaydeAbilityMap[mapheaderinfo[map]["shaydeprefabilset"]] then
 		local abilityEntry = shaydeAbilityMap[mapheaderinfo[map]["shaydeprefabilset"]]
 		K_SetCDFXLatch(player, abilityEntry)
 		return abilityEntry
@@ -225,7 +227,7 @@ local function K_GetAbils(player, map)
 
 	for entryKey, zones in pairs(zoneMappings) do
 		for _, zone in ipairs(zones) do
-			if string.find(stageName, zone)
+			if string.find(stageName, zone) then
 				local entry = shaydeAbilityMap[entryKey]
 				K_SetCDFXLatch(player, entry)
 				return entry
@@ -233,7 +235,7 @@ local function K_GetAbils(player, map)
 		end
 	end
 
-	if CV_FindVar("classic_hud")
+	if CV_FindVar("classic_hud") then
 		local entry = shaydeAbilityMap[classichudmap[CV_FindVar("classic_hud").value]]
 		return entry
 	end
@@ -252,47 +254,44 @@ local function SearchForGrabbables(player)
 	searchBlockmap("objects", function(refmobj, mo)
 		local ignorespecial = false
 
-		if mo.health <= 0 -- Don't be gross.
+		if mo.health <= 0 then -- Don't be gross.
 			return
 		end
 
-		if mo == refmobj -- We shouldn't be grabbing ourselves...
+		if mo == refmobj then -- We shouldn't be grabbing ourselves...
 			return
 		end
 
-		if not P_CheckSight(player.realmo, mo) -- Out of sight, so out of mind.
+		if not P_CheckSight(player.realmo, mo) then -- Out of sight, so out of mind.
 			return
 		end
 
-		if (mo.flags & kombi.flagblocklist) -- Don't try to grab the not-meant-to-be-grabbable. Rolls off the tongue, no?
+		if (mo.flags & kombi.flagblocklist) then -- Don't try to grab the not-meant-to-be-grabbable. Rolls off the tongue, no?
 			return
 		end
 
-		if mo.kombi and (mo.kombi.trezflip or mo.kombi.trezgrabbable) -- Ignore MF_SPECIAL check if we stunned the object
+		if mo.kombi and (mo.kombi.trezflip or mo.kombi.trezgrabbable) then -- Ignore MF_SPECIAL check if we stunned the object
 			ignorespecial = true
 		end
 
-		if (mo.flags & MF_SPECIAL) and not ignorespecial -- We're probably trying to grab the portal or somewhere similar
+		if (mo.flags & MF_SPECIAL) and not ignorespecial then -- We're probably trying to grab the portal or somewhere similar
 			return
 		end
 
 		if closest and P_AproxDistance(P_AproxDistance(player.realmo.x-mo.x, player.realmo.y-mo.y),
 			player.realmo.z-mo.z) > P_AproxDistance(P_AproxDistance(player.realmo.x-closest.x,
-			player.realmo.y-closest.y), player.realmo.z-closest.z)
+			player.realmo.y-closest.y), player.realmo.z-closest.z) then
 			return
 		end
 
 		closest = mo
 	end, player.realmo, player.realmo.x-64*FRACUNIT, player.realmo.x+64*FRACUNIT, player.realmo.y-64*FRACUNIT, player.realmo.y+64*FRACUNIT)
-	if closest then
-		-- print("Working on grabbing! Overriding this so the Shoulder Bash is still available...")
-		-- return false
-	end
+
 	return closest or false
 end
 
 -- S_BIONIK_SLIDESTART
-if not srb2p
+if not srb2p then
 	addHook("SpinSpecial", function(player)
 		local skin = player.realmo.skin
 		-- Avaryce slam logic
@@ -328,7 +327,7 @@ if not srb2p
 				S_StartSound(player.mo, sfx_thok)
 
 			else
-				local timers = player.kombi.lsdclocks
+				local timers = player.kombi.lsdclocks or ensureTimers(player, true)
 
 				-- Cancel spin if already rolling
 				if (player.realmo.state == S_PLAY_ROLL or player.realmo.state == S_BIONIK_SLIDESTART)
@@ -393,8 +392,9 @@ if not srb2p
 					if K_GetSetting(player, "enableLightSpeedDash") then
 						S_StartSound(player.realmo, sfx_salspd)
 					end
-					-- initialize hold timer
-					timers.holdTimer = LIGHTSPEED_HOLD_THRESHOLD
+					-- initialize both timers separately
+					timers.lsdHoldTimer = LIGHTSPEED_HOLD_THRESHOLD
+					timers.spindashHoldTimer = 0  -- Start counting from 0
 					timers.dashable = false
 				end
 			end
@@ -418,27 +418,27 @@ rawset(_G, "calculate_dash_value", function(heldtime, mindash, maxdash, speed)
 	local t = (heldtime and FixedDiv(min(heldtime, 11) * FRAC, 11 * FRAC)) or nil
 
 	-- 1. Calculate SPEED
-	if heldtime and mindash and maxdash and not speed
+	if heldtime and mindash and maxdash and not speed then
 		local out = easelinear(t, mindash, maxdash)
 		print("Calculated SPEED: "..L_FixedDecimal(out))
 		return out
 
 	-- 2. Calculate MAXDASH
-	elseif heldtime and mindash and speed and not maxdash
+	elseif heldtime and mindash and speed and not maxdash then
 		local delta = FixedDiv(speed - mindash, t)
 		local out = mindash + FixedMul(FRAC, delta)
 		print("Calculated MAXDASH: "..L_FixedDecimal(out))
 		return out
 
 	-- 3. Calculate MINDASH
-	elseif heldtime and maxdash and speed and not mindash
+	elseif heldtime and maxdash and speed and not mindash then
 		local delta = FixedDiv(speed - maxdash, -t)
 		local out = maxdash + FixedMul(FRAC, delta)
 		print("Calculated MINDASH: "..L_FixedDecimal(out))
 		return out
 
 	-- 4. Calculate HELDTIME
-	elseif mindash and maxdash and speed and not heldtime
+	elseif mindash and maxdash and speed and not heldtime then
 		local delta = FixedDiv(speed - mindash, maxdash - mindash)
 		local heldfrac = FixedMul(delta, 11*FRAC)
 		local out = FixedDiv(heldfrac, FRAC)
@@ -449,23 +449,6 @@ rawset(_G, "calculate_dash_value", function(heldtime, mindash, maxdash, speed)
 		error("Invalid argument combo. Must provide exactly 3 of: heldtime, mindash, maxdash, speed")
 	end
 end)
-
-local function printTable(data, prefix)
-	prefix = prefix or ""
-	if type(data) == "table"
-		for k, v in pairs(data or {}) do
-			local key = prefix .. k
-			if type(v) == "table" then
-				print("key " .. key .. " = a table:")
-				printTable(v, key .. ".")
-			else
-				print("key " .. key .. " = " .. tostring(v))
-			end
-		end
-	else
-		print(data)
-	end
-end
 
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
@@ -500,7 +483,7 @@ addHook("PlayerThink", function(player)
 		end
 	end
 
-	if (player.cmd.buttons & BT_CUSTOM2)
+	if (player.cmd.buttons & BT_CUSTOM2) then
 		if not (P_IsObjectOnGround(player.realmo) and (pressed & BT_CUSTOM2)) then
 			player.mo.state = S_PLAY_SLAM
 			player.slamstate = 2
@@ -521,7 +504,6 @@ end)
 
 addHook("PlayerThink", function(player)
 	if not player.mo then return end
-	-- print(calculate_dash_value(2, 9*FRACUNIT/2, nil, 12*FRACUNIT))
 	local skin = player.realmo.skin
 
 	if skin != "kombi" then return end
@@ -537,8 +519,11 @@ addHook("PlayerThink", function(player)
 	end
 
 	-- Feign the spindashing flag so areas like DSZ2's spindash door work
-	if player.isspindashing and not (player.pflags & PF_STARTDASH)
-		player.pflags = $|PF_STARTDASH
+	if player.isspindashing then
+		P_DoSpinDashDust(player)
+		if not (player.pflags & PF_STARTDASH) then
+			player.pflags = $|PF_STARTDASH
+		end
 	end
 
 	-- MMX-Style Dash
@@ -551,7 +536,6 @@ addHook("PlayerThink", function(player)
 
 	if ((player.pflags & PF_STARTDASH) or player.isspindashing) and P_IsObjectOnGround(player.mo) and skin == "kombi" and not (player.cmd.buttons & BT_SPIN) then
 		if timers.dashable and K_GetSetting(player, "enableLightSpeedDash") then
-			-- print(timers.dashable, K_GetSetting(player, "enableLightSpeedDash"))
 			return true
 		end
 		-- perform regular spindash release roll
@@ -559,8 +543,7 @@ addHook("PlayerThink", function(player)
 		player.realmo.state = S_PLAY_ROLL
 		player.pflags = player.pflags & ~PF_STARTDASH
 		player.isspindashing = false
-		-- thrust based on hold duration
-		local held = LIGHTSPEED_HOLD_THRESHOLD - timers.holdTimer
+		local held = timers.spindashHoldTimer
 		local dashSpeed
 		player.pflags = $|PF_SPINNING
 		local ang = player.drawangle
@@ -580,10 +563,12 @@ addHook("PlayerThink", function(player)
 			player.maxdash = 72*FRACUNIT
 			dashSpeed = min(player.mindash + held * FRACUNIT, player.maxdash)
 		end
-		-- print(L_FixedDecimal(dashSpeed))
 		P_Thrust(player.realmo, ang, dashSpeed)
+		P_MovePlayer(player)
 		S_StopSoundByID(player.realmo, sfx_salspd)
 		S_StartSound(player.realmo, sfx_zoom)
+		-- Reset spindash hold timer after release
+		timers.spindashHoldTimer = 0
 		return true
 	end
 
@@ -598,18 +583,34 @@ addHook("PlayerThink", function(player)
 		player.kmbiwishdir = player.realmo.angle
 	end
 
-	-- Countdown holdTimer if spinning
+	-- Countdown lsdHoldTimer if spinning (for Light-Speed Dash)
+	-- Increment spindashHoldTimer for spindash power calculation
 	if player.isspindashing or (player.pflags & PF_STARTDASH) then
-		if timers.holdTimer > 0 then
-			timers.holdTimer = timers.holdTimer - 1
-		else
+		if timers.lsdHoldTimer > 0 then  -- Changed from: timers.holdTimer > 0
+			timers.lsdHoldTimer = timers.lsdHoldTimer - 1  -- Changed from: timers.holdTimer = timers.holdTimer - 1
+		elseif K_GetSetting(player, "enableLightSpeedDash") then
 			timers.dashable = true
-			player.pflags = $&~PF_STARTDASH
+			player.pflags = $&~(PF_STARTDASH|PF_SPINNING)
 			player.isspindashing = false
 			player.mo.state = S_PLAY_STND
 			S_StartSound(player.mo, sfx_sready)
 		end
+		
+		-- Increment spindash hold timer while spindashing
+		timers.spindashHoldTimer = timers.spindashHoldTimer + 1
+
+		-- Odd SA1 behavior
+		if timers.spindashHoldTimer > MAX_SPINDASH_HOLD_TIME then
+			player.pflags = $&~(PF_STARTDASH|PF_SPINNING)
+			player.isspindashing = false
+			player.nospindash = true
+			player.mo.state = S_PLAY_STND
+		end
 	end
+
+	-- Stupid hack to prevent interference in multiplayer!!
+	-- Genuinely idfk how it's happening
+	if player != displayplayer then return end
 
 	-- Spindash button hint
 	if (player.pflags & PF_STARTDASH) ~= 0 then
@@ -652,10 +653,10 @@ local SpindashSFX = {
 local function K_GetSpindashSFX(player, revspeed)
 	local num_sections = 16
 
-	if revspeed <= 0
+	if revspeed <= 0 then
 		return SpindashSFX[1]
 	end
-	if revspeed > 8*FRACUNIT
+	if revspeed > 8*FRACUNIT then
 		return SpindashSFX[num_sections] or SpindashSFX[1]
 	end
 	local section_size = 8*FRACUNIT / num_sections
@@ -672,7 +673,7 @@ rawset(_G, "K_GetShaydeAbilityMap", function(player) -- TODO: Merge with K_GetAb
 		"CD",
 		"S3"
 	}
-	if limitMode == 0 -- Auto
+	if limitMode == 0 then -- Auto
 		abilmap = K_GetAbils(player, gamemap) or shaydeAbilityMap["NoLimits"]
 	else
 		abilmap = shaydeAbilityMap[tableshipt[limitMode]] or shaydeAbilityMap["NoLimits"]
@@ -688,32 +689,31 @@ local CDReplacements = {
 }
 
 addHook("PlayerThink", function(player)
-	if not player.mo return end
-	if player.mo.skin != "shayde" return end
+	if not player.mo then return end
+	if player.mo.skin != "shayde" then return end
 
 	local abilityMap = K_GetShaydeAbilityMap(player)
 	local minDash = player.mindash or 8 * FRACUNIT
 	local maxDash = player.maxdash or 12 * FRACUNIT
 
-	if abilityMap.cdfx -- cdfx == everything Sonic CD makes different.
+	if abilityMap.cdfx then -- cdfx == everything Sonic CD makes different.
 		for originalSfx, replacementSfx in pairs(CDReplacements) do
-			if S_SoundPlaying(player.mo, originalSfx)
+			if S_SoundPlaying(player.mo, originalSfx) then
 				S_StopSoundByID(player.mo, originalSfx)
 				S_StartSound(player.mo, replacementSfx)
 			end
 		end
 	end
 
-	if player.kombiclassicspindash
-		if not abilityMap.cdfx
+	if player.kombiclassicspindash then
+		if not abilityMap.cdfx then
 			-- Genesis Spindash
-			-- print(player.kombispinrev)
 			player.kombispinrev = max($ - FixedDiv(FixedFloor(FixedDiv(player.kombispinrev, FRACUNIT / 8)), 448 * FRACUNIT / 3), 0)
 			player.pflags = $ | PF_JUMPSTASIS
 			player.realmo.momx, player.realmo.momy = 0, 0
 			local spinrevPercent = FixedDiv(player.kombispinrev, 8 * FRACUNIT)
 			local launchSpeed = minDash + FixedMul(spinrevPercent, (maxDash - minDash))
-			if not (player.cmd.buttons & BT_SPIN)
+			if not (player.cmd.buttons & BT_SPIN) then
 				player.pflags = $ & ~(PF_JUMPSTASIS | PF_STARTDASH)
 				player.realmo.state = S_PLAY_ROLL
 				player.kombiclassicspindash = nil
@@ -721,7 +721,7 @@ addHook("PlayerThink", function(player)
 				P_InstaThrust(player.realmo, player.realmo.angle, launchSpeed)
 				player.kombispinrev = 0
 			end
-			if (player.cmd.buttons & BT_JUMP) and not (player.lastbuttons & BT_JUMP)
+			if (player.cmd.buttons & BT_JUMP) and not (player.lastbuttons & BT_JUMP) then
 				for spindashsect, spindashsfx in ipairs(SpindashSFX) do
 					S_StopSoundByID(player.realmo, spindashsfx)
 				end
@@ -732,42 +732,42 @@ addHook("PlayerThink", function(player)
 		else
 			-- CD Spindash
 			player.pflags = $ | PF_JUMPSTASIS
-			if not player.kombicddashclock
+			if not player.kombicddashclock then
 				S_StartSound(player.realmo, sfx_cdfm11)
 			end
 			player.kombicddashclock = ($ or 0) + 1
-			if player.kombicddashclock >= TICRATE * 3 / 8
-				if player.kombicddashclock%2 player.realmo.state = S_PLAY_ROLL end -- we shouldn't be alternating checks.
-			elseif player.kombicddashclock >= TICRATE * 3 / 4 -- additional indicator for full charge because it looks nice :)
+			if player.kombicddashclock >= TICRATE * 3 / 8 then
+				if player.kombicddashclock%2 then player.realmo.state = S_PLAY_ROLL end -- we shouldn't be alternating checks.
+			elseif player.kombicddashclock >= TICRATE * 3 / 4 then -- additional indicator for full charge because it looks nice :)
 				player.realmo.state = S_PLAY_ROLL
 			end
-			if not (player.cmd.buttons & BT_SPIN)
+			if not (player.cmd.buttons & BT_SPIN) then
 				player.pflags = $ & ~(PF_JUMPSTASIS | PF_STARTDASH)
 				player.kombiclassicspindash = nil
-				if player.kombicddashclock >= TICRATE * 3 / 4
+				if player.kombicddashclock >= TICRATE * 3 / 4 then
 					S_StartSound(player.realmo, sfx_cdfm01)
 					P_InstaThrust(player.realmo, player.realmo.angle, player.maxdash)
 					player.kombicddashclock = nil
 				end
 			end
 		end
-	elseif player.kombisuperpeelout and abilityMap.peelout
+	elseif player.kombisuperpeelout and abilityMap.peelout then
 		-- Super Peel-Out
 		player.kombisuperpeelout = $ + 1
 		player.realmo.momx, player.realmo.momy = 0, 0
-		if player.kombisuperpeelout < TICRATE / 4
-			if player.kombisuperpeelout % 2 player.realmo.state = S_PLAY_KOMBIPEELOUT1 end
-		elseif player.kombisuperpeelout < TICRATE / 3
+		if player.kombisuperpeelout < TICRATE / 4 then
+			if player.kombisuperpeelout % 2 then player.realmo.state = S_PLAY_KOMBIPEELOUT1 end
+		elseif player.kombisuperpeelout < TICRATE / 3 then
 			player.realmo.state = S_PLAY_KOMBIPEELOUT1
-		elseif player.kombisuperpeelout - TICRATE / 3 < TICRATE / 2
+		elseif player.kombisuperpeelout - TICRATE / 3 < TICRATE / 2 then
 			player.realmo.state = S_PLAY_KOMBIPEELOUT2
 		else
 			player.realmo.state = S_PLAY_KOMBIPEELOUT3
 		end
-		if not (player.cmd.buttons & BT_CUSTOM1)
-			if player.kombisuperpeelout >= TICRATE / 2
+		if not (player.cmd.buttons & BT_CUSTOM1) then
+			if player.kombisuperpeelout >= TICRATE / 2 then
 				S_StartSound(player.realmo, sfx_cdfm01)
-				P_Thrust(player.realmo, player.drawangle, player.maxdash)
+				P_Thrust(player.realmo, player.kombi.inputAngle, player.maxdash)
 				player.realmo.state = S_PLAY_DASH
 			else
 				player.realmo.state = S_PLAY_STND
@@ -778,11 +778,11 @@ addHook("PlayerThink", function(player)
 end)
 
 addHook("PreThinkFrame", function()
-	if leveltime == TICRATE*3+1 and isdedicatedserver
+	if leveltime == TICRATE*3+1 and isdedicatedserver then
 		CONS_Printf(server, "Remember to run k_cmdoptionset to set certain options! Please.")
 	end
 	for player in players.iterate do
-		if not player.mo continue end
+		if not player.mo then continue end
 		if player.mo.skin == "kombi" then
 			if ((player.pflags & PF_STARTDASH)
 			and K_GetSetting(player, "spindashBehavior"))
@@ -793,19 +793,19 @@ addHook("PreThinkFrame", function()
 				player.isspindashing = false
 			end
 		end
-		if player.mo.skin != "shayde" continue end
+		if player.mo.skin != "shayde" then continue end
 
 		local abilityConfig = K_GetShaydeAbilityMap(player) or shaydeAbilityMap["NoLimits"]
 
-		if ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo))
-			if player.speed < FixedMul(5*FRACUNIT, player.mo.scale)
-				if (player.cmd.buttons & BT_SPIN) and not player.kombiclassicspindash
+		if ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) then
+			if player.speed < FixedMul(5*FRACUNIT, player.mo.scale) then
+				if (player.cmd.buttons & BT_SPIN) and not player.kombiclassicspindash then
 					player.realmo.state = S_PLAY_KOMBICROUCH
-					if (player.cmd.buttons & BT_JUMP) and abilityConfig.spindash
+					if (player.cmd.buttons & BT_JUMP) and abilityConfig.spindash then
 						player.kombiclassicspindash = true
 						player.pflags = $ | PF_SPINNING | PF_STARTDASH
 
-						if (K_GetSetting(player, "cdStyleFX") == 2 or (K_GetSetting(player, "cdStyleFX") == 1 and abilityConfig.cdfx))
+						if (K_GetSetting(player, "cdStyleFX") == 2 or (K_GetSetting(player, "cdStyleFX") == 1 and abilityConfig.cdfx)) then
 							-- We're setting up CD Spindash, set the player's state and remove the relevant variable!
 							player.realmo.state = S_PLAY_ROLL -- Emulate CD's decision to not have spindash frames.
 							player.kombicddashclock = nil
@@ -819,42 +819,42 @@ addHook("PreThinkFrame", function()
 					end
 				end
 			else
-				if (player.cmd.buttons & BT_SPIN) and not (player.pflags & PF_SPINNING)
+				if (player.cmd.buttons & BT_SPIN) and not (player.pflags & PF_SPINNING) then
 					player.pflags = $ | PF_SPINNING
 					S_StartSound(player.realmo, sfx_spin)
 					player.realmo.state = S_PLAY_ROLL
 				end
 			end
 		else
-			if (player.cmd.buttons & BT_SPIN) and not (player.pflags & PF_SPINNING)
+			if (player.cmd.buttons & BT_SPIN) and not (player.pflags & PF_SPINNING) then
 				player.pflags = $ | PF_SPINNING
 				S_StartSound(player.realmo, sfx_spin)
 				player.realmo.state = S_PLAY_ROLL
 			end
 		end
-		if player.realmo.state == S_PLAY_KOMBICROUCH and not (player.cmd.buttons & BT_SPIN)
+		if player.realmo.state == S_PLAY_KOMBICROUCH and not (player.cmd.buttons & BT_SPIN) then
 			player.realmo.state = S_PLAY_STND
 		end
-		if (player.panim == PA_IDLE or player.panim == PA_EDGE) and (player.cmd.buttons & BT_CUSTOM1)
+		if (player.panim == PA_IDLE or player.panim == PA_EDGE) and (player.cmd.buttons & BT_CUSTOM1) then
 			player.realmo.state = S_PLAY_KOMBILOOKUP1
 		end
-		if player.mo.state == S_PLAY_KOMBILOOKUP1 or player.mo.state == S_PLAY_KOMBILOOKUP2
-			if not (player.cmd.buttons & BT_CUSTOM1)
+		if player.mo.state == S_PLAY_KOMBILOOKUP1 or player.mo.state == S_PLAY_KOMBILOOKUP2 then
+			if not (player.cmd.buttons & BT_CUSTOM1) then
 				player.realmo.state = S_PLAY_STND
 				continue
 			end
-			if (player.cmd.buttons & BT_CUSTOM2)
+			if (player.cmd.buttons & BT_CUSTOM2) then
 
 			end
-			if (player.cmd.buttons & BT_JUMP) and not player.kombisuperpeelout and abilityConfig.peelout
+			if (player.cmd.buttons & BT_JUMP) and not player.kombisuperpeelout and abilityConfig.peelout then
 				player.cmd.buttons = $ & ~BT_JUMP
 				player.kombisuperpeelout = 1
 				S_StartSound(player.realmo, sfx_cdfm11)
 			end
 		end
-		if player.kombisuperpeelout or player.mo.state == S_PLAY_KOMBILOOKUP1 or player.mo.state == S_PLAY_KOMBILOOKUP2
+		if player.kombisuperpeelout or player.mo.state == S_PLAY_KOMBILOOKUP1 or player.mo.state == S_PLAY_KOMBILOOKUP2 then
 			player.cmd.buttons = $ & ~(BT_SPIN | BT_CUSTOM2 | BT_CUSTOM3)
-			if player.kombisuperpeelout
+			if player.kombisuperpeelout then
 				player.cmd.buttons = $ & ~BT_JUMP
 			end
 		end
@@ -874,7 +874,7 @@ end)
 */
 
 addHook("AbilitySpecial", function(player)  -- unFORTUNATELY SRB2 needs us to use a CA_ constant to utilize this hook so expect bots to instashield at inappropriate times
-	if player.mo.skin == "shayde" and not player.powers[pw_shield] and not (player.pflags & PF_THOKKED)
+	if player.mo.skin == "shayde" and not player.powers[pw_shield] and not (player.pflags & PF_THOKKED) then
 		local abilityConfig = K_GetShaydeAbilityMap(player) or shaydeAbilityMap["NoLimits"]
 
 		if not abilityConfig or not abilityConfig.instashield then
@@ -894,25 +894,26 @@ addHook("AbilitySpecial", function(player)  -- unFORTUNATELY SRB2 needs us to us
 end)
 
 addHook("PlayerHeight", function(player)
-	if player.realmo.state == S_PLAY_KOMBICROUCH or (player.mo.skin == "shayde" and player.kombismwpowerupstate == "small") or (player.kombi and player.kombi.crouching) return player.spinheight end
+	if player.realmo.state == S_PLAY_KOMBICROUCH or (player.mo.skin == "shayde" and player.kombismwpowerupstate == "small") or (player.kombi and player.kombi.crouching) then return player.spinheight end
 end)
 
 addHook("PlayerCanEnterSpinGaps", function(player) -- just let us use PlayerHeight and be done with it dude
-	if player.realmo.state == S_PLAY_KOMBICROUCH or (player.mo.skin == "shayde" and player.kombismwpowerupstate == "small") or (player.kombi and player.kombi.crouching) return true end
+	if player.realmo.state == S_PLAY_KOMBICROUCH or (player.mo.skin == "shayde" and player.kombismwpowerupstate == "small") or (player.kombi and player.kombi.crouching) then return true end
 end)
 
+---@param mobj mobj_t
 addHook("MobjThinker", function(mobj)
 	P_MoveOrigin(mobj, mobj.target.x, mobj.target.y, mobj.target.z-12*FRACUNIT)
 end, MT_KMBIINSTA)
 
 addHook("MobjMoveCollide", function(tmthing, thing)
-	if not (tmthing.z-FixedMul(18*FRACUNIT, tmthing.scale) > thing.z+thing.height) and not (thing.z-FixedMul(18*FRACUNIT, tmthing.scale) > tmthing.z+tmthing.height)
-		if (thing.valid and (thing.flags & (MF_ENEMY|MF_BOSS|MF_MONITOR) or (thing.flags & MF_PUSHABLE and thing.flags & MF_SHOOTABLE))) and not (thing.flags2 & MF2_FRET) and (tmthing.target.player.pflags & PF_JUMPED)
+	if not (tmthing.z-FixedMul(18*FRACUNIT, tmthing.scale) > thing.z+thing.height) and not (thing.z-FixedMul(18*FRACUNIT, tmthing.scale) > tmthing.z+tmthing.height) then
+		if (thing.valid and (thing.flags & (MF_ENEMY|MF_BOSS|MF_MONITOR) or (thing.flags & MF_PUSHABLE and thing.flags & MF_SHOOTABLE))) and not (thing.flags2 & MF2_FRET) and (tmthing.target.player.pflags & PF_JUMPED) then
 			P_DamageMobj(thing, tmthing, tmthing.target)
-			if P_MobjFlip(tmthing.target)*tmthing.target.momz < 0
+			if P_MobjFlip(tmthing.target)*tmthing.target.momz < 0 then
 				tmthing.target.momz = -$
 			end
-			if (thing.info.spawnhealth > 1)
+			if (thing.info.spawnhealth > 1) then
 				tmthing.target.momy = -$
 				tmthing.target.momx = -$
 			end
@@ -987,6 +988,8 @@ local function IsRingWithinAngle(player, ring)
     return hor_diff <= horizangle and vert_diff <= vertangle, hor_diff, vert_diff
 end
 
+---@param player player_t
+---@param ring mobj_t
 local function CanReachRing(player, ring)
     local px, py, pz = player.realmo.x, player.realmo.y, player.realmo.z
     local rx, ry, rz = ring.x, ring.y, ring.z
@@ -996,7 +999,7 @@ local function CanReachRing(player, ring)
     local stepSize = player.realmo.radius
     local steps    = totalDist / stepSize
     local tempProbe = P_SpawnMobjFromMobj(player.realmo, 0,0,0, MT_RAY)
-    tempProbe.width  = player.realmo.width
+    tempProbe.radius  = player.realmo.radius
     tempProbe.height = player.realmo.height
     for i=1,steps do
         local t = i/steps
@@ -1142,18 +1145,14 @@ local function P_LookForRings(player)
     local timers = player.kombi.lsdclocks
 
     if closest then
-        -- compute and store the exact ring‐to‐ring aiming vector
-        local dist2d = R_PointToDist2(px,py,closest.x,closest.y)
-        -- compute true elevation angle: from horizontal (dist2d, 0) up to (0, dz)
-        local pitch =
-            R_PointToAngle2(
-                dist2d, 0,               -- "origin" at (dist2d, 0)
-                0,        closest.z - pz -- target at (0, ΔZ)
-            )
+		if player.realmo.tracer ~= closest then
+			local dist2d = R_PointToDist2(px,py,closest.x,closest.y)
+			local pitch = R_PointToAngle2(dist2d, 0, 0, closest.z - pz)
+			local hor_angle_raw = R_PointToAngle2(px,py,closest.x,closest.y)
 
-        -- always overwrite lastAngle/lastPitch when we actually have a next ring
-        player.lastAngle = hor_angle_raw
-        player.lastPitch = pitch
+			player.lastAngle = hor_angle_raw
+			player.lastPitch = pitch
+		end
 
         if toggleSnapToRing and GetDistance(px,py,pz,closest.x,closest.y,closest.z) <= closest.radius then
             player.realmo.x,player.realmo.y,player.realmo.z = closest.x,closest.y,closest.z
@@ -1168,7 +1167,7 @@ local function P_LookForRings(player)
         P_ResetScore(player)
         P_LightDash(player.realmo)
     else
-        -- NEW: If no immediate ring found and we haven't used relaxed search yet, try relaxed distance
+        -- If no immediate ring found and we haven't used relaxed search yet, try relaxed distance
         if not player.usedRelaxedSearch then
             local relaxedRing, relaxedDist = FindClosestRingRelaxedDistance(player)
             if relaxedRing then
@@ -1199,6 +1198,7 @@ local function P_LookForRings(player)
         local yaw   = player.lastAngle
                         or player.kmbiwishdir
                         or player.realmo.angle
+		print(yaw, yaw/FRACUNIT, AngleFixed(yaw)/FRACUNIT)
         local pitch = player.lastPitch
                         or 0
 
@@ -1214,7 +1214,7 @@ local function P_LookForRings(player)
         player.ringSearchTicsLeft = (player.ringSearchTicsLeft or leniencyTics) - 1
         if player.ringSearchTicsLeft <=0 then
             local t = player.kombi.lsdclocks
-            t.holdTimer, t.dashTimer = 0, nil
+            t.lsdHoldTimer, t.spindashHoldTimer, t.dashTimer = 0, 0, nil
             player.attackdown = false
             player.pflags = player.pflags & ~PF_THOKKED
 		player.powers[pw_strong] = $ & ~(STR_ATTACK | STR_ANIM)
@@ -1234,10 +1234,10 @@ addHook("PlayerThink", function(player)
         return
     end
 
-    -- countdown holdTimer
-    if t.holdTimer>0 then
+    -- countdown lsdHoldTimer (for Light-Speed Dash)
+    if t.lsdHoldTimer>0 then  -- Changed from: t.holdTimer>0
         if not (player.cmd.buttons & BT_SPIN) then
-            if t.holdTimer == 0 then
+            if t.lsdHoldTimer == 0 then  -- Changed from: t.holdTimer == 0
                 t.dashable = true
                 player.pflags = player.pflags & ~PF_STARTDASH
                 player.isspindashing = false

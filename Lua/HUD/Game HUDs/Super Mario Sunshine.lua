@@ -4,6 +4,7 @@
 local cachePatch = _K_HELPERS.cachePatch
 local getColormap = _K_HELPERS.getColormap
 
+-- Stupid hack to make v.drawScaled scaling not fuck itself
 local smsoffsets = {
     [8] = {18, 36},
     [7] = {12, 61},
@@ -17,6 +18,8 @@ local smsoffsets = {
     [10] = {49, 16},
 }
 
+---@param v videolib
+---@param player player_t
 local function SMSunshineHUD(v, player)
     local xpos = 265
     local ypos = hudinfo[HUD_SCORE].y + 10

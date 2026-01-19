@@ -1,6 +1,6 @@
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
-		if not rawget(_G, slot) freeslot(slot) end -- overlapping = wasting, how do we not waste (as many of) them? don't do it in the first place!
+	for _,slot in ipairs({...}) do
+		if not rawget(_G, slot) then freeslot(slot) end -- overlapping = wasting, how do we not waste (as many of) them? don't do it in the first place!
 	end
 end
 
@@ -257,35 +257,13 @@ skincolors[SKINCOLOR_KMM_FIRESTORM] = {
 	accessible = false
 }
 
----@class wepstat_t
----@field shotcost number Energy cost per shot
----@field damage number Damage dealt on hit
----@field firesound number Sound effect played when firing
----@field firedelay number Delay before next shot
----@field fuse? function (Optional) How long until the fireobject switches to its xdeathstate, in tics
----@field firefunc? function (Optional) Function executed on fire
----@field releasefunc? function (Optional) Function executed when releasing the fire button
----@field chargedelay? number (Optional) The amount of tics to wait before charging (if chargeable); should not be lower than firedelay.
----@field chargetime? number (Optional) Time to charge
----@field partchargedamage? number (Optional) How much damage a partial charge deals.
----@field chargedamage? number (Optional) How much damage a full charge deals.
----@field chargefiremobj? number (Optional) The mobj to spawn after charging the weapon
----@field shootmobj? number (Optional) The projectile type to spawn.
----@field chargedamage? number (Optional) Damage dealt when charged
----@field chargable? boolean (Optional) Whether charging is possible
-
----@class weapon_t
----@field energy number The energy cost of the weapon.
----@field weaponcolor number What color the player switches to when this weapon is selected.
----@field primary table The primary fire properties.
----@field nocharge? table The alternate fire (no charge) properties.
----@field megamanid? number The ID used to hook into the Rockman mod's damage functions.
+-- Weapon types documented in init.lua
 local WeaponStat = {}
 WeaponStat.__index = WeaponStat
 
 ---Creates a new instance of a WeaponStat.
 ---@param data table The table containing weapon configuration.
----@return WeaponStat
+---@return weapon_t
 function WeaponStat:new(data)
     local self = setmetatable({}, WeaponStat)
     self.energy       = data.energy       or 0

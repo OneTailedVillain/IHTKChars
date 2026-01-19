@@ -1,6 +1,6 @@
 local function SafeFreeSlot(...)
 	for _,slot in ipairs({...}) do
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 
@@ -124,9 +124,9 @@ kombi.victoryThinkers.kombi = {
 	end,
 	[3] = function(player)
 		P_SetObjectMomZ(player.mo, 8*FRACUNIT)
-		player.mo.state = S_PLAY_JUMP
 		player.kombi.forceHover = true
 		player.kombi.hoverframes = TICRATE
+		player.mo.state = S_PLAY_JUMP
 	end,
 	[12] = function(player)
 		player.mo.state = S_PLAY_KMBI_COOLPOSE
@@ -134,7 +134,7 @@ kombi.victoryThinkers.kombi = {
 	end
 }
 
-
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if not player.kombi then return end
 	if not player.kombi.victstate then return end

@@ -1,5 +1,5 @@
 name = Kombi
-flags = SF_SUPER|SF_HIRES|SF_NOSHIELDABILITY
+flags = SF_NOSHIELDABILITY
 realname = Kombi
 hudname = KOMBI
 prefcolor = Plum

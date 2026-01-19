@@ -5,7 +5,7 @@
 freeslot("sfx_mwresr")
 sfxinfo[sfx_mwresr].caption = "Item Reserved"
 
-addHook("ThinkFrame", do
+addHook("ThinkFrame", function()
 	for player in players.iterate do
 		if not player.mo then continue end
 		local skin = player.realmo.skin
@@ -13,29 +13,25 @@ addHook("ThinkFrame", do
 		local speedbuff = player.kombi.speedinc or 0
 
 		if not P_IsObjectOnGround(player.mo) then
-			if (kombi.charDefs[player.realmo.skin].physFlags & kombi.MS.CLASSICAIRDRAG)
-				if player.mo.momz > 0 and player.mo.momz <= 24*FRACUNIT
-					if player.kombi.ignoreairdrag == 2
+			if (kombi.charDefs[player.realmo.skin].physFlags & kombi.MS.CLASSICAIRDRAG) then
+				if player.mo.momz > 0 and player.mo.momz <= 24*FRACUNIT then
+					if player.kombi.ignoreairdrag == 2 then
 						player.kombi.ignoreairdrag = 1
-					elseif not player.kombi.ignoreairdrag
+					elseif not player.kombi.ignoreairdrag then
 						player.mo.momx = $*98/100
 						player.mo.momy = $*98/100
 					end
-				elseif player.kombi.ignoreairdrag == 1
+				elseif player.kombi.ignoreairdrag == 1 then
 					player.kombi.ignoreairdrag = nil
 				end
 			end
 		end
 
-		if player.isxmomentum and not player.xmomtoggledoff then
-			if not kombi.charDefs[player.realmo.skin] continue end
+		if (player.isxmomentum and not player.xmomtoggledoff) or (player.xmlastskin and not player.xmomtoggledoff) then
+			if not kombi.charDefs[player.realmo.skin] then continue end
 			local nuspeed = speedbuff
 			player.fakenormalspeed = skins[player.mo.skin].normalspeed + nuspeed
-			continue
-		elseif player.fakenormalspeed and not player.xmomtoggledoff then
-			if not kombi.charDefs[player.realmo.skin] continue end
-			local nuspeed = speedbuff
-			player.fakenormalspeed = skins[player.mo.skin].normalspeed + nuspeed
+			player.normalspeed = player.fakenormalspeed
 			continue
 		end
 		local skinData = skins[skin]
@@ -119,61 +115,61 @@ local function UpdatePlayerPowerUp(player)
 	local currentShield = player.powers[pw_shield]
 	local selectedItem = nil
 
-	if currentShield == SH_ARMAGEDDON -- we probably don't need this in actuality but i'm not fucking touching this
+	if currentShield == SH_ARMAGEDDON then -- we probably don't need this in actuality but i've heard horror stories of what happens when programmers touch stuff that doesn't seem to bear any load
 		selectedItem = "fireflower"
 	else
-		if (currentShield & SH_FORCE) != 0
+		if (currentShield & SH_FORCE) != 0 then
 			currentShield = $&!SH_FORCEHP -- don't use your SH_FORCEHP to give power-ups you can't have kthxbai
 		end
 		for shieldFlag, curItem in pairs(kombiShieldToSMW) do
-			if (currentShield & shieldFlag) != 0 and currentShield == shieldFlag
+			if (currentShield & shieldFlag) != 0 and currentShield == shieldFlag then
 				selectedItem = curItem
 				break
 			end
 		end
 	end
-	if selectedItem
+	if selectedItem then
 		K_PushPowerUp(player, selectedItem) -- you can handle it i believe in you
 	end
 end
 
 local function K_RunShieldCheck(player)
-	if not (player.mo and player.mo.skin == "shayde" and player.powers[pw_shield] and K_GetSetting(player, "enableHealthSystem")) return end
+	if not (player.mo and player.mo.skin == "shayde" and player.powers[pw_shield] and K_GetSetting(player, "enableHealthSystem")) then return end
 	UpdatePlayerPowerUp(player)
 	player.powers[pw_shield] = 0
 	P_RemoveShield(player)
 end
 
 local function PausedThinker(player)
-	if not player.paused return end
+	if not player.paused then return end
 	player.mo.momx = 0 -- Don't move an INCH
 	player.mo.momy = 0
 	player.mo.momz = 0
 	player.cmd.forwardmove = 0 -- stinkeye.png
 	player.cmd.sidemove = 0
 	player.cmd.buttons = 0 -- make 'em RESPECT stasis
-	if (player.wl4kombitime or INT32_MIN) >= 0 -- wanna make sure these values are actually valid
+	if (player.wl4kombitime or INT32_MIN) >= 0 then -- wanna make sure these values are actually valid
 		player.wl4kombitime = $-1
 	end
-	if player.realmo.punchtime > 0
+	if player.realmo.punchtime > 0 then
 		player.realmo.punchtime = $+1
 	end
 end
 
 addHook("PreThinkFrame", function(player)
 	for player in players.iterate do
-		if not player.mo continue end
+		if not player.mo then continue end
 		PausedThinker(player)
-		if player.incollectanim
-			if not kombiSMWItems[player.kombismwpowerupstate].collectfunc(player, player.kombiclock)
-				player.kombiclock = $ + 1
+		if player.incollectanim then
+		if not kombiSMWItems[player.kombi.smwpowerupstate].collectfunc(player, player.kombi.clock) then
+			player.kombi.clock = $ + 1
 			else
 				K_ResumeMomentum(player)
 				player.incollectanim = nil
 			end
 		end
-		if player.dashmode > 3*TICRATE-1
-			if player.dashspeedinc < skins[player.realmo.skin].normalspeed
+		if player.dashmode > 3*TICRATE-1 then
+			if player.dashspeedinc < skins[player.realmo.skin].normalspeed then
 				player.dashspeedinc = ($ or 0)+FRACUNIT/5
 			end
 		else
@@ -184,14 +180,14 @@ end)
 
 addHook("PostThinkFrame", function(player)
 	for player in players.iterate do
-		if not player.mo continue end
-		if player.paused
-			if player.incollectanim and kombiSMWItems[player.kombismwpowerupstate].forcespr2
-				player.mo.sprite2 = kombiSMWItems[player.kombismwpowerupstate].forcespr2
+		if not player.mo then continue end
+		if player.paused then
+		if player.incollectanim and kombiSMWItems[player.kombi.smwpowerupstate].forcespr2 then
+			player.mo.sprite2 = kombiSMWItems[player.kombi.smwpowerupstate].forcespr2
 			else
 				player.mo.sprite2 = player.freezesprite2
 			end
-			if player.incollectanim and not kombiSMWItems[player.kombismwpowerupstate].collectionanimatesplayer
+			if player.incollectanim and not kombiSMWItems[player.kombismwpowerupstate].collectionanimatesplayer then
 				player.mo.frame = player.freezeframe
 			end
 			player.drawangle = player.oldvel.angle
@@ -200,11 +196,12 @@ addHook("PostThinkFrame", function(player)
 end)
 
 addHook("ShieldSpawn", function(player)
-	if not player.mo return end
+	if not player.mo then return end
 	K_RunShieldCheck(player)
 end)
 
 addHook("TouchSpecial", function(mobj,toucher)
+	if mobj.skin != "shayde" then return end
 	K_PushPowerUp(toucher, "fireflower")
 	mobj.state = S_NULL
 	return true

@@ -193,13 +193,13 @@ function customhud.FindItem(itemName)
 end
 
 ---@class huditem__customhud
----@field name  			string
----@field funcs 			table<function>
+---@field name string
+---@field funcs table<function>
 ---@field type				string|nil
 ---@field enabled			boolean
 ---@field layer				table<number>
----@field isDefaultItem 	boolean
----@field metadata			table?
+
+
 
 ---@param itemName string
 ---@return huditem__customhud

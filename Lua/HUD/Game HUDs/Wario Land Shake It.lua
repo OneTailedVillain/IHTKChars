@@ -3,10 +3,14 @@
 
 local cachePatch = _K_HELPERS.cachePatch
 
+local spacing = 10
+
+---@param v videolib
+---@param player player_t
 local function WLShakeItHUD(v, player)
-    local xpos = 20
+    local hearts = player.kombi.maxhealth
+    local xpos = 302 - (hearts * spacing)
     local ypos = hudinfo[HUD_SCORE].y + 12
-    local hearts = cv_kombiwlsihearts and cv_kombiwlsihearts.value or 8
 
     if not player or not player.kombi then return end
 
@@ -21,7 +25,7 @@ local function WLShakeItHUD(v, player)
                 healthbar = cachePatch(v, "SHAKEHP0")
             end
         end
-        v.draw(xpos + i * 10, ypos, healthbar, V_40TRANS | V_SNAPTORIGHT | V_SNAPTOTOP | V_PERPLAYER)
+        v.draw(xpos + i * spacing, ypos, healthbar, V_40TRANS|V_SNAPTOLEFT|V_SNAPTOTOP|V_PERPLAYER)
     end
 end
 

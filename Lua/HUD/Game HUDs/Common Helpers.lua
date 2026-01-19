@@ -33,7 +33,7 @@ local function RenderMMBar(v, x, y, curpips, maxpips, totalpips, pipgraphic, nop
 
     local ratio = FixedDiv(curFixed, maxFixed)
     local fillFixed = FixedMul(ratio, totalFixed)
-    local fillCount = math.floor((fillFixed + (FRACUNIT / 2)) / FRACUNIT) -- rounding to nearest
+    local fillCount = ((fillFixed + (FRACUNIT / 2)) / FRACUNIT) -- rounding to nearest
 
     for i = 1, totalpips do
         local graphic = (i <= fillCount) and pipgraphic or nopipgraphic
@@ -42,7 +42,7 @@ local function RenderMMBar(v, x, y, curpips, maxpips, totalpips, pipgraphic, nop
 end
 
 -- Font helpers (kept backward-compatible with the original usage)
-if not customhud then customhud = {} end
+if not customhud then rawset(_G, "customhud", {}) end
 if not customhud.fonts then customhud.fonts = {} end
 
 local function CreateNewFont(fontName, kerning, space, mono)
@@ -64,14 +64,6 @@ local function CreateNewFont(fontName, kerning, space, mono)
 
     return newFont
 end
-
-rawset(_G, "K_SetupFont", function(fontName, kerning, space, mono)
-    customhud.fonts[fontName] = CreateNewFont(fontName, kerning, space, mono)
-end)
-
--- default fonts used by HUDs
-K_SetupFont("SMWLIFEFONT", -1, 8)
-K_SetupFont("SMWHUDFONT", 0, 0, 8)
 
 -- compatibility: ensure SetupItem/AddItem are present
 if not customhud.AddItem then

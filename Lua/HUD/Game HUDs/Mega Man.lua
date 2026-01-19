@@ -5,6 +5,8 @@ local cachePatch = _K_HELPERS.cachePatch
 local RenderMMBar = _K_HELPERS.RenderMMBar
 
 -- Bionik main MM HUD
+---@param v videolib
+---@param player player_t
 local function MManHUD(v, player)
     if not player or not player.kombimm then return end
     local mm = player.kombimm
@@ -25,6 +27,8 @@ end
 customhud.SetupItem("kombihealth", "BionikMM", MManHUD, "game", 3)
 
 -- Bionik Ammo HUD (separate)
+---@param v videolib
+---@param player player_t
 local function MManHUDAmmo(v, player)
     if not player or not player.kombimm then return end
     local mm = player.kombimm
@@ -36,8 +40,8 @@ local function MManHUDAmmo(v, player)
     local xpos, ypos = 302, hudinfo[HUD_SCORE].y + 72
 
     -- Hover bar
-    if mm.hovering or (mm.hovertime and mm.hovertime ~= maxHoverTime) then
-        RenderMMBar(v, xpos - 16, ypos, mm.hovertime or 0, maxHoverTime, 18, pipgraphic, nopipgraphic, hoverBarCMap)
+    if mm.hovering or (mm.hovertime and mm.hovertime ~= kombi.maxHoverTime) then
+        RenderMMBar(v, xpos - 16, ypos, mm.hovertime or 0, kombi.maxHoverTime, 18, pipgraphic, nopipgraphic, hoverBarCMap)
     end
 
     -- Weapon energy bar (if the weapon uses energy)

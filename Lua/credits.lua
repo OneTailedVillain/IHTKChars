@@ -7,26 +7,25 @@ local creditSlideshowFadeTime = TICRATE
 local creditSlideshowShowTime = TICRATE*127/3
 local CREDITS_SPEED = FRACUNIT * 4 / 5
 
-addHook("ThinkFrame", function(player)
+addHook("ThinkFrame", function()
 	for player in players.iterate do
-		if kombi.candosa1credits and not player.realmo.state == S_PLAY_STND
+		if kombi.candosa1credits and not player.realmo.state == S_PLAY_STND then
 			player.realmo.state = S_PLAY_STND
 		end
-		--print(mapheaderinfo[gamemap].nextlevel)
-		if mapheaderinfo[gamemap].nextlevel > 1100 and player.exiting and player.exiting < 2
-			print("About to do credits!")
+
+		if mapheaderinfo[gamemap].nextlevel > 1100 and player.exiting and player.exiting < TICRATE/6 then
 			G_SetCustomExitVars(743, 1)
 			G_ExitLevel()
 			player.exiting = 0
 		end
 
 		-- hook into here because contrary to popular belief i DON'T want to pollute the BLUA handler with more ThinkFrames than there should be
-		if player.wldestlevel and player.exiting and player.exiting < 2
+		if player.wldestlevel and player.exiting and player.exiting < 2 then
 			G_SetCustomExitVars(player.wldestlevel, 1)
 			G_ExitLevel()
 			player.exiting = 0
 		end
-		if fade-(fadedivisor*10) >= 196
+		if fade-(fadedivisor*10) >= 196 then
 			fade = -40
 			KOMBI_CREDIT_CAMY = -188 * FRACUNIT
 			G_SetCustomExitVars(1101, 2)
@@ -36,13 +35,14 @@ addHook("ThinkFrame", function(player)
 	end
 end)
 
+---@param mapnum integer
 addHook("MapChange", function(mapnum)
-	if mapnum > 1100
+	if mapnum > 1100 then
 		G_SetCustomExitVars(743, 1)
 	end
 	if OLDC
 	and OLDC.SetSkinFullName
-	and not OLDC.SkinFullNames["kombi"] -- hook into our mapchange so we both ensure our OLDC names get set and we don't run this every tic
+	and not OLDC.SkinFullNames["kombi"] then -- hook into our mapchange so we both ensure our OLDC names get set and we don't run this every tic
 		OLDC.SetSkinFullName("kombi", "KOMBI THE RABBIT")
 		OLDC.SetSkinFullName("avaryce", "AVARYCE THE HEDGEHOG")
 		OLDC.SetSkinFullName("shayde", "SHAYDE THE RABBIT")

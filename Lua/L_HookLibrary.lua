@@ -1,6 +1,6 @@
 -- Custom Hook Library originally by Lat' for SRB2P
 -- updated and converted to a global namespace by Snu
-if not kombi
+if not kombi then
 	rawset(_G, "kombi", {})
 end
 
@@ -68,7 +68,7 @@ end
 
 			if ((valuemode == HL_LASTFUNC) and func != nil)
 			or ((valuemode == HL_ANYTRUE) and func == true)
-			or ((valuemode == HL_ANYFALSE) and func == false)
+			or ((valuemode == HL_ANYFALSE) and func == false) then
 				hookvalue = func
 			end
 		end

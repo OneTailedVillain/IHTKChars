@@ -16,15 +16,11 @@ local function FV3_Rotate(rotVec, axisVec, angle)
 	rotVec.x, rotVec.y, rotVec.z = ax+dx+ex, ay+dy+ey, az+dz+ez
 end
 
-//
-// P_QuantizeMomentumToSlope
-//
-// When given a vector, rotates it and aligns it to a slope
 local function P_QuantizeMomentumToSlope(momentum, slope, reverse)
-	local axis = {} // Fuck you, C90.
+	local axis = {}
 
-	if slope.flags & SL_NOPHYSICS then
-		return // No physics, no quantizing.
+	if (slope.flags & SL_NOPHYSICS) then
+		return
     end
 
 	axis.x = -slope.d.y
@@ -36,17 +32,10 @@ local function P_QuantizeMomentumToSlope(momentum, slope, reverse)
 	FV3_Rotate(momentum, axis, zangle)
 end
 
-//
-// P_SlopeLaunch
-//
-// Handles slope ejection for objects
 local function P_FixSlopeLaunch(mo, worse)
-	if not (mo.lslope.flags & SL_NOPHYSICS) // If there's physics, time for launching.
+	if not (mo.lslope.flags & SL_NOPHYSICS)
 		and (mo.lslope.normal.x != 0
 		or  mo.lslope.normal.y != 0) then
-		// Double the pre-rotation Z, then halve the post-rotation Z. This reduces the
-		// vertical launch given from slopes while increasing the horizontal launch
-		// given. Good for SRB2's gravity and horizontal speeds.
 		local slopemom = {}
 		slopemom.x = mo.momx
 		slopemom.y = mo.momy
@@ -61,11 +50,9 @@ local function P_FixSlopeLaunch(mo, worse)
 	end
 end
 
-// Function to help handle landing on slopes
 local function P_FixHandleSlopeLanding(thing, slope)
-	local mom = {} // Ditto.
+	local mom = {}
 	if slope.flags & SL_NOPHYSICS or (slope.normal.x == 0 and slope.normal.y == 0) then
-		-- No need to do more something just for more nothing.
 		return
 	end
 
@@ -75,14 +62,12 @@ local function P_FixHandleSlopeLanding(thing, slope)
 
 	P_QuantizeMomentumToSlope(mom, slope, true)
 
-	if P_MobjFlip(thing)*mom.z < 0 then // falling, land on slope
+	if P_MobjFlip(thing)*mom.z < 0 then
 		thing.momx = mom.x
 		thing.momy = mom.y
 	end
 end
 
--- for regular slope launches we can just reverse the math to undo the slope launch
--- but for landing, we lose the Z axis so we cant do that, so we just, get the speed from right before it happens
 addHook("PlayerThink", function(player)
 	player.mo.lslope = player.mo.standingslope
 	player.mo.oldmom = {x = player.mo.momx, y = player.mo.momy, z = player.mo.momz}
@@ -90,7 +75,7 @@ end)
 addHook("ThinkFrame", function()
 	for player in players.iterate do
 		if not player.mo then continue end
-		if not (kombi.charDefs[player.mo.skin] and kombi.charDefs[player.mo.skin].physFlags & kombi.MS.DOSLOPELAUNCH) return end
+		if not (kombi.charDefs[player.mo.skin] and kombi.charDefs[player.mo.skin].physFlags & kombi.MS.DOSLOPELAUNCH) then return end
 		if player.mo.lslope ~= nil and (player.powers[pw_justlaunched]) and not P_PlayerInPain(player) and not player.powers[pw_tailsfly] then
 			-- Set the latch so GFZ2 slope looks cooler
 			player.kombi.ignoreairdrag = 2

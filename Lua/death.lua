@@ -1,6 +1,6 @@
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+	for _,slot in ipairs({...}) do
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 SafeFreeSlot("sfx_sdrown","sfx_sfall","sfx_sgener","sfx_agener","sfx_afall","sfx_adrown","S_PLAY_DROWNANIM","SPR2_DRW2","S_PLAY_DEATHANIM","SPR2_DEA2",
@@ -20,7 +20,7 @@ sfxinfo[sfx_wriaa2].caption = 'Wahhhh..!'
 sfxinfo[sfx_wriaa3].caption = 'Ereehhhhhh..!'
 sfxinfo[sfx_wriaa4].caption = 'Ereeeeehhhh..!'
 
-if not customdeaths
+if not customdeaths then
 	rawset(_G, "customdeaths", {})
 end
 
@@ -118,13 +118,19 @@ dispoffset = 3,
 flags = MF_NOGRAVITY|MF_NOCLIP|MF_NOCLIPHEIGHT,
 }
 
+---comment
+---@param mobj mobj_t
+---@param inflictor mobj_t|nil
+---@param source mobj_t|nil
+---@param damageType integer
+---@return boolean|nil
 addHook("MobjDeath", function(mobj, inflictor, source, damageType)
-	if mobj.skin == "kombi"
+	if mobj.skin == "kombi" then
 		mobj.player.diedto = 1
-		if damageType == DMG_DEATHPIT
+		if damageType == DMG_DEATHPIT then
 			mobj.player.diedto = 1
 			S_StartSound(mobj,sfx_sfall)
-		elseif damageType == DMG_DROWNED or damageType == DMG_SPACEDROWN
+		elseif damageType == DMG_DROWNED or damageType == DMG_SPACEDROWN then
 			mobj.player.diedto = 1 << 2
 			S_StartSound(mobj,sfx_sdrown)
 		else
@@ -132,11 +138,11 @@ addHook("MobjDeath", function(mobj, inflictor, source, damageType)
 			S_StartSound(mobj,sfx_sgener)
 		end
 	end
-	if mobj.skin == "tynker"
-		if damageType == DMG_DEATHPIT
+	if mobj.skin == "tynker" then
+		if damageType == DMG_DEATHPIT then
 			mobj.player.diedto = 1
 			S_StartSound(mobj,sfx_afall)
-		elseif damageType == DMG_DROWNED or damageType == DMG_SPACEDROWN
+		elseif damageType == DMG_DROWNED or damageType == DMG_SPACEDROWN then
 			mobj.player.diedto = 1 << 2
 			S_StartSound(mobj,sfx_adrown)
 		else
@@ -144,11 +150,11 @@ addHook("MobjDeath", function(mobj, inflictor, source, damageType)
 			S_StartSound(mobj,sfx_2gener)
 		end
 	end
-	if mobj.skin == "avaryce"
-		if damageType == DMG_DEATHPIT
+	if mobj.skin == "avaryce" then
+		if damageType == DMG_DEATHPIT then
 			mobj.player.diedto = 1
 			S_StartSound(mobj, P_RandomRange(sfx_wriaa0,sfx_wriaa4))
-		elseif damageType == DMG_DROWNED or damageType == DMG_SPACEDROWN
+		elseif damageType == DMG_DROWNED or damageType == DMG_SPACEDROWN then
 			mobj.player.diedto = 1 << 2
 		else
 			mobj.player.diedto = 1 << 1
@@ -175,10 +181,10 @@ addHook("MobjDeath", function(mobj, inflictor, source, damageType)
 
 		return true
 	end
-	if not mobj.player.diedto return end
-	if mobj.player.diedto >= 2
+	if not mobj.player.diedto then return end
+	if mobj.player.diedto >= 2 then
 		if mobj.player.diedto >= 4 then mobj.state = S_PLAY_DROWNANIM else mobj.state = S_PLAY_DEATHANIM end
-	elseif mobj.player.diedto == 1 and P_CheckDeathPitCollide(mobj)
+	elseif mobj.player.diedto == 1 and P_CheckDeathPitCollide(mobj) then
 		mobj.flags = $|MF_NOCLIPHEIGHT&~MF_NOGRAVITY
 		mobj.state = S_PLAY_FALL
 		mobj.kombixvel = mobj.momx
@@ -186,7 +192,7 @@ addHook("MobjDeath", function(mobj, inflictor, source, damageType)
 		mobj.kombizvel = mobj.momz-- *5/2
 	end
 	mobj.player.lives = $-1
-	if kombiwhogetswl4stuff[mobj.skin] return true end
+	if kombi.getGameID(mobj.skin) then return true end
 end, MT_PLAYER)
 
 local MMDeathDelay = TICRATE*2/3
@@ -284,7 +290,7 @@ addHook("ThinkFrame", function()
 				end
 			end
 
-			if kombiwhogetswl4stuff[player.realmo.skin] then
+		if kombi.getGameID(player.realmo.skin) then
 				if player.diedto and player.diedto >= 2 then
 					player.mo.state = (player.diedto >= 4)
 						and S_PLAY_DROWNANIM

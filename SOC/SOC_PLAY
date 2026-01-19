@@ -61,11 +61,6 @@ Custom 2: Use Item/Release Reserved Item (Looking Up)
 
 # Have to gut the newline between the moveset and tip for space reasons
 
-Maincfg Category
-TitleMap = 0
-titlepicsmode = Old
-DemoDelayTime = 999*TICRATE
-
 Level RV
 levelname = Credits
 NoTitleCard = true

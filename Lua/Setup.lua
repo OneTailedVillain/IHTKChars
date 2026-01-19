@@ -2,13 +2,15 @@
 -- rawset EVERYTHING to _G because we can't just declare a function normally and expect it to work
 
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+	for _,slot in ipairs({...}) do
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 
 SafeFreeSlot("sfx_mwmush","sfx_mwhurt","sfx_mwfeth","S_KOMBI_GROW","SPR2_GROW","SKINCOLOR_KOMBI_FIREFLOWER","SKINCOLOR_KOMBI_FROGSWITCH","SKINCOLOR_BIONIKCOLOR",
-"sfx_sachek","sfx_saspng", "sfx_sascor")
+"sfx_sachek","sfx_saspng", "sfx_sascor",
+"sfx_sgood1","sfx_sgood2","sfx_sgood3","sfx_sgood4","sfx_sgood5","sfx_sgood6",
+"sfx_shurt1","sfx_shurt2","sfx_shurt3","sfx_shurt4")
 
 sfxinfo[sfx_saspng].flags = SF_X8AWAYSOUND|SF_X4AWAYSOUND|SF_X2AWAYSOUND
 
@@ -50,18 +52,33 @@ local function notice(str)
 end
 
 kombi.initHealthFuncs = {
-	wl4  = {
-		health    = function(player)
-			return player.kombi.maxhealth/2
+	wl4 = {
+		minihearts = function(player)
+			if mapheaderinfo[gamemap].bonustype == 1 then
+				return -32768
+			end
+			return 0
 		end,
+
 		maxhealth = 8,
-		minihearts = 0
+
+		health = function(player)
+			if ultimatemode then
+				return 1
+			end
+
+			if mapheaderinfo[gamemap].bonustype == 1 then
+				return player.kombi.maxhealth
+			end
+
+			return (player.kombi.maxhealth / 2) or 1
+		end
 	},
 	wlsi = {
 		health    = function(player)
 			return player.kombi.maxhealth*2
 		end,
-		maxhealth = 5
+		maxhealth = 6
 	},
 	sms  = {
 		health    = 8,
@@ -192,16 +209,7 @@ kombi.charDefs = {
 	},
 }
 
-if not srb2p -- non-functions
-if success then
-	kombi.currentsave = luabanks
-else
-	warn("Luabanks already reserved! Data won't be saved!")
-	kombi.currentsave = {}
-	for i = 0, 15 do
-		kombi.currentsave[i] = 0
-	end
-end
+if not srb2p then -- non-functions
 
 states[S_KOMBI_GROW] = {
 	sprite = SPR_PLAY,
@@ -225,7 +233,7 @@ rawset(_G, "TR_ZOMBIE", 3)
 rawset(_G, "TR_ZOMBIEACTIVE", 4)
 rawset(_G, "TR_PUFFY", 5)
 
-if not kombiShieldToSMW
+if not kombiShieldToSMW then
 	rawset(_G, "kombiShieldToSMW", {}) -- Shield Remappings
 end
 
@@ -242,18 +250,24 @@ kombiShieldToSMW = {
 	[SH_FORCE] = "mushroom",
 }
 
-if not kombiwhogetswl4stuff
-	rawset(_G, "kombiwhogetswl4stuff", {}) -- WL4 Mechanics, do it this way because rawset may unintentionally overwrite entries
+
+function kombi.getGameID(skin)
+    return kombi.charDefs and kombi.charDefs[skin] and kombi.charDefs[skin].gameID or nil
 end
 
-kombiwhogetswl4stuff["kombi"] = "wl4" -- make sure to change back to wl4 later.
-kombiwhogetswl4stuff["tynker"] = "sms"
-kombiwhogetswl4stuff["stryke"] = "wlsi"
-kombiwhogetswl4stuff["avaryce"] = "wl4"
-kombiwhogetswl4stuff["shayde"] = "smw"
-kombiwhogetswl4stuff["bionik"] = "mm"
+function kombi.getSfxBank(skin)
+    return kombi.charDefs and kombi.charDefs[skin] and kombi.charDefs[skin].sfxBank or nil
+end
 
-if not kombimobjtransformations
+function kombi.getSlideAbility(skin)
+    return kombi.charDefs and kombi.charDefs[skin] and kombi.charDefs[skin].slideAbility or nil
+end
+
+function kombi.getBashAbility(skin)
+    return kombi.charDefs and kombi.charDefs[skin] and kombi.charDefs[skin].bashAbility or nil
+end
+
+if not kombimobjtransformations then
 	rawset(_G, "kombimobjtransformations", {})
 end
 
@@ -265,7 +279,7 @@ translist[MT_SPINBOBERT_FIRE2] = TR_ZOMBIE
 translist[MT_SMASHINGSPIKEBALL] = TR_FLAT
 translist[MT_BUMBLEBORE] = TR_PUFFY
 
-if not kombiSMWItems
+if not kombiSMWItems then
 	rawset(_G, "kombiSMWItems", {}) -- SMW-Styled Items
 end
 
@@ -286,20 +300,20 @@ kombiSMWItems["small"] = { -- state used for whenever we're small.
 	collectfunc = function(player, clock) -- Called when Shayde collects this item, clock being how many tics this has been running for. Return true in this function to release control back to the player!
 		local progress = clock%(powerupinterval/cycles)
 		local phase = (clock-1)/powerupinterval
-		if clock < powerupinterval
-			if progress >= powerupinterval / (cycles*2)
+		if clock < powerupinterval then
+			if progress >= powerupinterval / (cycles*2) then
 				player.mo.frame = B
 			else
 				player.mo.frame = C
 			end
 		else
-			if progress >= powerupinterval / (cycles*2)
+			if progress >= powerupinterval / (cycles*2) then
 				player.mo.frame = B
 			else
 				player.mo.frame = A
 			end
 		end
-		if clock == powerupinterval * 2 -- Ensures no animation weirdness happens due to flooring issues
+		if clock == powerupinterval * 2 then -- Ensures no animation weirdness happens due to flooring issues
 			player.mo.state = S_PLAY_PAIN
 			return true
 		end
@@ -326,20 +340,20 @@ kombiSMWItems["mushroom"] = {
 	collectfunc = function(player, clock)
 		local progress = clock%(powerupinterval/cycles)
 		local phase = (clock-1)/powerupinterval
-		if clock < powerupinterval
-			if progress >= powerupinterval / (cycles*2)
+		if clock < powerupinterval then
+			if progress >= powerupinterval / (cycles*2) then
 				player.mo.frame = B
 			else
 				player.mo.frame = A
 			end
 		else
-			if progress >= powerupinterval / (cycles*2)
+			if progress >= powerupinterval / (cycles*2) then
 				player.mo.frame = B
 			else
 				player.mo.frame = C
 			end
 		end
-		if clock == powerupinterval * 2 -- Ensures no animation weirdness happens due to flooring issues
+		if clock == powerupinterval * 2 then -- Ensures no animation weirdness happens due to flooring issues
 			player.mo.state = player.previousstate
 			return true
 		end
@@ -364,7 +378,7 @@ kombiSMWItems["fireflower"] = {
 		player.mo.color = fireflowermap[index]
 	end,
 	collectfunc = function(player, clock)
-		if clock == powerupinterval*2
+		if clock == powerupinterval*2 then
 			player.mo.color = SKINCOLOR_KOMBI_FIREFLOWER
 			return true
 		else
@@ -373,9 +387,9 @@ kombiSMWItems["fireflower"] = {
 		end
 	end,
 	usefunc = function(player) -- Called when Shayde presses CUSTOM 2 while he has this power-up.
-		if player.weapondelay return end
+		if player.weapondelay then return end
 		local mo = P_SpawnPlayerMissile(player.mo, MT_FIREBALL, 0)
-		if mo
+		if mo then
 			P_InstaThrust(mo, player.mo.angle, ((mo.info.speed>>FRACBITS)*player.mo.scale) + player.speed)
 			S_StartSound(player.mo, sfx_mario7)
 		end
@@ -399,7 +413,7 @@ kombiSMWItems["capefeather"] = {
 		player.mo.color = player.skincolor
 	end,
 	collectfunc = function(player, clock)
-		if clock == TICRATE
+		if clock == TICRATE then
 			return true
 		end
 	end,
@@ -564,7 +578,7 @@ sfxinfo[sfx_waow18].caption = "Wah!"
 sfxinfo[sfx_hldeny].caption = "\135Can't Use\x80" -- for SOME reason using the usual hex for this caption turns it cyan and eats the first two proper letters
 end
 
-if not K_MMStats rawset(_G, "K_MMStats", {}) end
+if not K_MMStats then rawset(_G, "K_MMStats", {}) end
 
 local function safeGetMT(mt)
 	local success, value = pcall(function() return mt end)
@@ -585,6 +599,7 @@ rawset(_G, "HL_InitHealth", function(mobj)
 	end
 end)
 
+---@param mobj mobj_t
 addHook("MobjSpawn", function(mobj)
 	HL_InitHealth(mobj)
 end)
@@ -702,7 +717,7 @@ rawset(_G, "HL_GetDistance", function(obj1, obj2) -- get distance between two ob
 end)
 
 function A_StopMomentum(actor)
-	if actor.momx and actor.momy and actor.momz
+	if actor.momx and actor.momy and actor.momz then
 		actor.angle = R_PointToAngle2(0, 0, actor.momx, actor.momy)
 		local horizontalSpeed = R_PointToDist2(0, 0, actor.momx, actor.momy)
 		actor.pitch = -R_PointToAngle2(0, 0, horizontalSpeed, actor.momz)
@@ -725,7 +740,7 @@ function A_HLExplode(actor, range, baseDamage)
 		if dist > range then return end -- Only affect objects within range
 
 		-- Calculate and apply damage
-		local damage = max(1, FixedMul(baseDamage, FixedDiv(range - dist, range)))
+		local damage = max(1, FixedMul(baseDamage or 100, FixedDiv(range - dist, range)))
 		HL_HurtMobj(refmobj, foundmobj, damage, DMG.BLAST)
 	end
 
@@ -757,12 +772,9 @@ function A_HLExplode(actor, range, baseDamage)
 end
 
 --- Sets an object's stats.
---- @param int target The MT_* target.
---- @param table health The target's health. Base weapon does 2 HP. List has to include a "health" entry.
---- @param table damage The target's damage. Player has 28 HP. List has to incluse a "dmg" entry.
 rawset(_G, "K_SetStats", function(mt, wishhealth, wishdamage)
 	local mobjType = type(mt) == "string" and _G[mt] or mt
-	if not mobjType return end
+	if not mobjType then return end
 	K_MMStats[mobjType] = {health = wishhealth, damage = wishdamage}
 end)
 
@@ -777,8 +789,8 @@ function table.indexOf(tbl, value)
 end
 
 --- Switches the player's weapon.
---- @param player_t player The target to switch weapons.
---- @param int direction The direction you want to search in. Expected to be 1 or -1.
+--- @param player player_t The target to switch weapons.
+--- @param direction integer The direction you want to search in. Expected to be 1 or -1.
 rawset(_G, "K_SwitchWeapon", function(player, direction)
 	-- Ensure the player and inventory are valid
 	if not (player and player.kombimm and player.kombimm.inv) then return end
@@ -927,7 +939,7 @@ local transtunes = {
 --- @param trans string The transformation identifier.
 --- @return boolean True if the transformation was applied, otherwise nil.
 rawset(_G, "K_SetWLTransformation", function(target,trans) -- environmental effects and their consequences
-	if target and trans and not target.transformation
+	if target and trans and not target.transformation then
 		S_StartSound(target, sfx_wltran)
 		local newform = kombi.RunHook("PlayerWLTrans", target, trans) or trans
 		target.transformation = newform
@@ -943,15 +955,17 @@ end)
 --- @return nil
 rawset(_G, "K_ResetWLTransformation", function(target) -- okay u're good to go naow
 	local tunecheck = transtunes[target.transformation]
-	if target
+	if target then
 		local newform = kombi.RunHook("PlayerWLTrans", target, "reset")
 		target.transformation = newform
 		target.color = skins[target.skin].prefcolor
 		target.player.normalspeed = skins[target.skin].normalspeed
 		target.player.kombi.speedcap = false
-		if not kombi.charDefs[target.skin].squashAndStretch then
-			target.player.realmo.spriteyscale = FRACUNIT
-			target.player.realmo.spritexscale = FRACUNIT
+		if kombi.charDefs[target.skin] then
+			if not kombi.charDefs[target.skin].squashAndStretch then
+				target.player.realmo.spriteyscale = FRACUNIT
+				target.player.realmo.spritexscale = FRACUNIT
+			end
 		end
 		COM_BufInsertText(target.player, "tunes -default")
 	end
@@ -964,7 +978,7 @@ rawset(_G, "kombidrawwl4font", function(v,text,x,y,flags) -- peakio land 4 font
 	local textflags = flags or 0
 	for i = 1,#dotext do
 		local dothis = dotext:byte(i,i);
-		v.draw(xpos, ypos, v.cachePatch("WL4FONT\$dothis\"), textflags)
+		v.draw(xpos, ypos, v.cachePatch("WL4FONT" .. dothis), textflags)
 		xpos = $+8
 	end
 end)
@@ -979,18 +993,18 @@ local oppositefaces = {
 rawset(_G, "K_SwapKeroBlocks", function()
 	for sec in sectors.iterate do
 		for rover in sec.ffloors() do
-			if not rover.valid continue end
+			if not rover.valid then continue end
 			local side = rover.master.frontside
 			if not (side.midtexture == R_TextureNumForName("JOHNBLK1")
-			or side.midtexture == R_TextureNumForName("JOHNBLK0"))
+			or side.midtexture == R_TextureNumForName("JOHNBLK0")) then
 				continue
 			end
 			local oppositeface = oppositefaces[
 				string.sub(R_TextureNameForNum(side.midtexture),1,8)
 			]
-			if oppositeface == nil continue end
+			if oppositeface == nil then continue end
 
-			if rover.flags & FOF_SOLID
+			if rover.flags & FOF_SOLID then
 				rover.flags = $|FOF_NOSHADE&~(FOF_SOLID)
 				rover.alpha = 255
 			else
@@ -1010,7 +1024,7 @@ rawset(_G, "kombiDrawSMWFont", function(v,text,x,y,flags,colormap) -- super midi
 	local cmap = colormap or v.getColormap(nil, SKINCOLOR_WHITE)
 	for i = 1,#dotext do
 		local dothis = dotext:byte(i,i);
-		v.draw(xpos, ypos, v.cachePatch("SMWHUDFONT\$dothis\"), textflags, cmap)
+		v.draw(xpos, ypos, v.cachePatch("SMWHUDFONT" .. dothis), textflags, cmap)
 		xpos = $+8
 	end
 end)
@@ -1029,7 +1043,7 @@ rawset(_G, "kombiDrawSMWLifeFont", function(v, text, x, y, flags, colormap) -- t
 
 	for i = 1,#dotext do
 		local dothis = dotext:byte(i,i)
-		local thetext = v.cachePatch("SMWLIFEFONT\$dothis\")
+		local thetext = v.cachePatch("SMWLIFEFONT" .. dothis)
 		v.draw(xpos, ypos, thetext, textflags, cmap)
 		xpos = xpos+thetext.width-1
 	end
@@ -1042,7 +1056,7 @@ rawset(_G, "kombiGetSMWLifeFontWidth", function(v,text) -- above but purely for 
 	local xpos = 0
 	for i = 1,#dotext do
 		local dothis = dotext:byte(i,i)
-		local thetext = v.cachePatch("SMWLIFEFONT\$dothis\")
+		local thetext = v.cachePatch("SMWLIFEFONT" .. dothis)
 		xpos = xpos+thetext.width-1
 	end
 	return xpos
@@ -1054,13 +1068,13 @@ rawset(_G, "kombiDrawSpinballFont", function(v,text,x,y,size,flags,colormap) -- 
 	local ypos = y
 	local textflags = flags or 0
 	local cmap = colormap or v.getColormap(nil, SKINCOLOR_GREEN)
-	if size
+	if size then
 		xpos = $*FRACUNIT
 	end
 	for i = 1,#dotext do
 		local dothis = dotext:byte(i,i)
-		local thetext = v.cachePatch("SPINBALL\$dothis\")
-		if size
+		local thetext = v.cachePatch("SPINBALL" .. dothis)
+		if size then
 			v.drawScaled(xpos, ypos*FRACUNIT, size, thetext, textflags, colormap)
 			xpos = $+FixedMul(thetext.width*FRACUNIT, size)
 		else
@@ -1074,22 +1088,24 @@ end)
 --- @param var userdata|table Either a player_t or an object (mobj_t) containing a player reference.
 --- @return table The player_t object.
 rawset(_G, "K_GetPlayer", function(var) -- adapt to getting either the mobj_t of the player or the player_t itself
-	if var and var.valid and var.mo
+	if var and var.valid and var.mo then
 		return var -- Already a player_t
 	end
-	if var and var.valid and var.player
+	if var and var.valid and var.player then
 		return var.player -- Get player_t from mobj_t
 	end
 	-- What the hell?! We're not supposed to be down here! Stop the count and get us the hell outta this place!!
 	local errortype = type(var) == "userdata" and userdataType(var) or type(var)
-	error("Bad argument #1 to 'K_GetPlayer' (PLAYER_T* or MOBJ_T* with reference to a PLAYER_T* expected, got \$errortype\)", 2) -- Print an error to the console!! Let them know how badly they fucked up!!!
+	error("Bad argument #1 to 'K_GetPlayer' (PLAYER_T* or MOBJ_T* with reference to a PLAYER_T* expected, got " .. errortype .. ")", 2) -- Print an error to the console!! Let them know how badly they fucked up!!!
+	-- "A dud!" - The Simpsons... I think
+	return {}
 end)
 
 --- Pauses the player.
 --- @param player table The player to pause.
 --- @return nil
 rawset(_G, "K_PauseMomentum", function(player) -- stop the player
-	if not player.paused
+	if not player.paused then
 		player.oldvel = {x = player.mo.momx, y = player.mo.momy, z = player.mo.momz, angle = player.drawangle}
 		player.mo.momx = 0
 		player.mo.momy = 0
@@ -1105,8 +1121,8 @@ end)
 --- @param player table The player to resume.
 --- @return nil
 rawset(_G, "K_ResumeMomentum", function(player) -- stopn't the player
-	if player.paused
-		if player.oldvel
+	if player.paused then
+		if player.oldvel then
 			player.mo.momx = player.oldvel.x
 			player.mo.momy = player.oldvel.y
 			player.mo.momz = player.oldvel.z
@@ -1121,13 +1137,13 @@ end)
 ---@param newpower any  -- The power-up to validate.
 ---@return table|nil  -- Returns the configuration table if valid; otherwise, nil.
 rawset(_G, "K_PowerUpValidityChecks", function(newpower) -- checks to make the below work fine
-	if not newpower
+	if not newpower then
 		return
 	end
 	local powerupconvars = kombiSMWItems[newpower]
-	if not powerupconvars
+	if not powerupconvars then
 		local errortype = type(var) == "userdata" and userdataType(var) or (type(var) == "string" and var) or type(var)
-		error("Bad argument #1 to 'K_SetPowerUp' (valid POWER_T* expected, got \$errortype\)", 2) -- please don't give us something we don't even know anything about
+		error("Bad argument #1 to 'K_SetPowerUp' (valid POWER_T* expected, got " .. errortype .. ")", 2) -- please don't give us something we don't even know anything about
 		return
 	else
 		return powerupconvars
@@ -1140,27 +1156,27 @@ end)
 ---@return nil
 rawset(_G, "K_UpdateReserveItem", function(victim,currentItem) -- set reserve item, includes checks to make sure we don't replace anything better
 	local powerup = kombi.RunHook("PlayerItemReserve", target, currentItem) or currentItem
-	if not powerup return end
+	if not powerup then return end
 	local player = K_GetPlayer(victim)
-	if not player
+	if not player then
 		return
 	end
 	local selectedItemData = K_PowerUpValidityChecks(powerup)
-	if not selectedItemData
-		error("Unexpected circumstance in 'K_UpdateReserveItem' (Item \$powerup\ does not exist!)", 2)
+	if not selectedItemData then
+		error("Unexpected circumstance in 'K_UpdateReserveItem' (Item " .. powerup .. " does not exist!)", 2)
 		return
 	end
-	if not selectedItemData.priority
-		warn("Unexpected circumstance in 'K_UpdateReserveItem' (Item \$powerup\ lacks a priority argument!)")
+	if not selectedItemData.priority then
+		warn("Unexpected circumstance in 'K_UpdateReserveItem' (Item " .. powerup .. " lacks a priority argument!)")
 		selectedItemData.priority = 0
 	end
-	local reserveItemData = K_PowerUpValidityChecks(player.kombismwreserveitem)
-	local currentItemData = K_PowerUpValidityChecks(player.kombismwpowerupstate)
-	if selectedItemData and selectedItemData.priority
+	local reserveItemData = K_PowerUpValidityChecks(player.kombi.smwreserveitem)
+	local currentItemData = K_PowerUpValidityChecks(player.kombi.smwpowerupstate)
+	if selectedItemData and selectedItemData.priority then
 		-- don't be mid and attempt to replace our item if we have a better one
-		if selectedItemData.priority >= currentItemData.priority and not (currentItemData.reservable == false)
-			player.kombismwreserveitem = powerup
-			if selectedItemData.reservesfx != nil
+		if selectedItemData.priority >= currentItemData.priority and not (currentItemData.reservable == false) then
+			player.kombi.smwreserveitem = powerup
+			if selectedItemData.reservesfx != nil then
 				S_StartSound(player.mo, selectedItemData.reservesfx)
 			else
 				S_StartSound(player.mo, sfx_mwresr)
@@ -1177,23 +1193,23 @@ end)
 rawset(_G, "K_SetPowerUp", function(victim, newpower) -- set current item, regardless of what our old item was
 	local powerup = kombi.RunHook("PlayerItemGet", target, currentItem, true) or newpower
 	local powerupconvars = K_PowerUpValidityChecks(powerup) -- TODO: Fire Flower to Cape Feather doesn't reserve the Fire Flower... Wonder why? Super Mushroom to Fire Flower works fine...
-	if not powerupconvars return end
+	if not powerupconvars then return end
 	local player = K_GetPlayer(victim)
-	if not player return end
-	local oldpower = player.kombismwpowerupstate
-	if not oldpower
+	if not player then return end
+	local oldpower = player.kombi.smwpowerupstate
+	if not oldpower then
 		error("Unexpected circumstance in 'K_SetPowerUp' (Player's previous power does not exist!)", 2)
 		return
 	end
-	player.kombismwpowerupstate = powerup
+	player.kombi.smwpowerupstate = powerup
 	local pickupSound = powerupconvars.pickupsfx != nil and powerupconvars.pickupsfx or sfx_mwmush
 	S_StartSound(player.mo, pickupSound)
 	K_PauseMomentum(player)
-	player.kombiclock = 0
-	if powerupconvars.initcollectfunc
-		powerupconvars.initcollectfunc(player, player.kombiclock, oldpower) -- (player, animclock, prevpower)
-	elseif powerupconvars.collectfunc
-		powerupconvars.collectfunc(player, player.kombiclock, oldpower)
+	player.kombi.clock = 0
+	if powerupconvars.initcollectfunc then
+		powerupconvars.initcollectfunc(player, player.kombi.clock, oldpower) -- (player, animclock, prevpower)
+	elseif powerupconvars.collectfunc then
+		powerupconvars.collectfunc(player, player.kombi.clock, oldpower)
 	end
 	player.incollectanim = true
 end)
@@ -1206,21 +1222,21 @@ end)
 rawset(_G, "K_PushPowerUp", function(victim, newpower) -- set current item only if it's of better status
 	local powerup = kombi.RunHook("PlayerItemGet", target, currentItem, false) or newpower
 	local powerupconvars = K_PowerUpValidityChecks(powerup)
-	if not powerupconvars return end
+	if not powerupconvars then return end
 	local player = K_GetPlayer(victim)
-	if not player return end
-	local currentPower = player.kombismwpowerupstate
+	if not player then return end
+	local currentPower = player.kombi.smwpowerupstate
 	local currentPowerConvars = kombiSMWItems[currentPower]
 	local powerupconvars = kombiSMWItems[powerup]
-	if not powerupconvars
-		error("Bad argument #1 to 'K_PushPowerUp' (valid POWER_T* expected, got \$tostring(powerup)\)", 2) -- please don't give us something we don't even know anything about
+	if not powerupconvars then
+		error("Bad argument #1 to 'K_PushPowerUp' (valid POWER_T* expected, got " .. tostring(powerup) .. ")", 2) -- please don't give us something we don't even know anything about
 		return
 	end
 	if powerup ~= currentPower and
-	(not currentPowerConvars or powerupconvars.priority >= currentPowerConvars.priority)
+	(not currentPowerConvars or powerupconvars.priority >= currentPowerConvars.priority) then
 		K_UpdateReserveItem(player, currentPower)
 		K_SetPowerUp(victim, powerup)
-	elseif currentPowerConvars and powerupconvars.priority <= currentPowerConvars.priority or powerup == currentPower
+	elseif currentPowerConvars and powerupconvars.priority <= currentPowerConvars.priority or powerup == currentPower then
 		K_UpdateReserveItem(player, powerup)
 	end
 end)
@@ -1250,24 +1266,24 @@ rawset(_G, "kombidrawlifefont", function(v,text,x,y,size,lifetype,flags) -- Draw
 	["sonic 3 and knuckles"] = 2,
 	}
 	local colormap
-	if type(lifetype) == "userdata" and userdataType(lifetype) == "colormap"
+	if type(lifetype) == "userdata" and userdataType(lifetype) == "colormap" then
 		colormap = lifetype
 	else
 		colormap = v.getColormap(nil, SKINCOLOR_KOMBI_CUSTOM_LIFEWHITE+lifetypes[string.lower(tostring(lifetype or 0))])
 	end
 	local textflags = flags or 0
-	if size
+	if size then
 		xpos = $*FRACUNIT
 		for i = 1,tostring(dotext):len() do
 			local dothis = dotext:byte(i,i)
-			local thetext = v.cachePatch("KMBILIVES\$dothis\")
+			local thetext = v.cachePatch("KMBILIVE" .. dothis)
 			v.drawScaled(xpos, ypos*FRACUNIT, size, thetext, textflags, colormap)
 			xpos = $+FixedMul(thetext.width*FRACUNIT,size)
 		end
 	else
 		for i = 1,tostring(dotext):len() do
 			local dothis = dotext:byte(i,i)
-			local thetext = v.cachePatch("KMBILIVES\$dothis\")
+			local thetext = v.cachePatch("KMBILIVES" .. dothis)
 			v.draw(xpos, ypos, thetext, textflags, colormap)
 			xpos = $+thetext.width
 		end
@@ -1279,7 +1295,7 @@ rawset(_G, "kombigetlifefontwidth", function(v,text) -- above, but purely for fo
 	local xpos = 0
 	for i = 1,tostring(dotext):len() do
 		local dothis = dotext:byte(i,i)
-		local thetext = v.cachePatch("KMBILIVES\$dothis\")
+		local thetext = v.cachePatch("KMBILIVES" .. dothis)
 		xpos = $+thetext.width
 	end
 	return xpos
@@ -1293,26 +1309,26 @@ local coolBonuses = {100,200,300,400,500,600,800,1000,1500,2000}
 ---@param bonus number  -- The bonus value; only values greater than 0 are processed.
 ---@return void
 rawset(_G, "K_GiveSA2Bonus", function(player,bonus)
-	if bonus > 0 -- can't index out of lists!
+	if bonus > 0 then -- can't index out of lists!
 		local score = coolBonuses[min(bonus,10)] -- I know y'all gon' try to give something greater than a "Perfect!" dude don't even try
 		P_AddPlayerScore(player, score)
 		player.wl4score = $+((score/10)/3)*10 -- Save our treasure a slice of our speed bonus
-		player.kombibonuses = $ or {}
-		table.insert(player.kombibonuses, {btype = bonus, bclock = 0})
+		player.kombi.bonuses = $ or {}
+		table.insert(player.kombi.bonuses, {btype = bonus, bclock = 0})
 	end
 end)
 
-rawset(_G, 'L_FixedDecimal', function(str,maxdecimal)
-	if str == nil or tostring(str) == nil
+kombi.L_FixedDecimal = kombi.L_FixedDecimal or function(str,maxdecimal)
+	if str == nil or tostring(str) == nil then
 		return '<invalid FixedDecimal>'
 	end
 	local number = tonumber(str)
 	maxdecimal = ($ != nil) and $ or 3
-	if tonumber(str) == 0 return '0' end
+	if tonumber(str) == 0 then return '0' end
 	local polarity = abs(number)/number
 	local str_polarity = (polarity < 0) and '-' or ''
 	local str_whole = tostring(abs(number/FRACUNIT))
-	if maxdecimal == 0
+	if maxdecimal == 0 then
 		return str_polarity..str_whole
 	end
 	local decimal = number%FRACUNIT
@@ -1321,7 +1337,7 @@ rawset(_G, 'L_FixedDecimal', function(str,maxdecimal)
 	decimal = $>>FRACBITS
 	local str_decimal = string.sub(decimal,2)
 	return str_polarity..str_whole..'.'..str_decimal
-end)
+end
 
 local CREDIT_HEADER = 8
 local CREDIT_NORMAL = 20

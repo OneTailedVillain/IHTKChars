@@ -88,6 +88,8 @@ local function getBasePositions()
 	return baseXPos, spacing, kombi.SA1HUD.scale
 end
 
+---@param v videolib
+---@param player player_t
 local function SA1Score(v, player)
 	if K_IsSpecialStage(player) then return end
 	local baseXPos, spacing = getBasePositions()
@@ -96,6 +98,8 @@ local function SA1Score(v, player)
 	drawNumberWithLeadingTranslation(v, baseXPos, 10 * FRACUNIT, score, nil, nil, V_SNAPTOTOP|V_SNAPTOLEFT, nil, "HalfBrightnessBWMap")
 end
 
+---@param v videolib
+---@param player player_t
 local function SA1Time(v, player)
 	if K_IsSpecialStage(player) then return end
 	local baseXPos, spacing = getBasePositions()
@@ -126,6 +130,8 @@ local function SA1Time(v, player)
 	end
 end
 
+---@param v videolib
+---@param player player_t
 local function SA1Rings(v, player)
 	if K_IsSpecialStage(player) then return end
 	local baseXPos, spacing = getBasePositions()
@@ -141,11 +147,18 @@ local function SA1Rings(v, player)
 
 	local rings = string.format("%03d", player.rings or 0)
 	v.drawScaled(baseXPos, 10 * FRACUNIT + spacing, kombi.SA1HUD.scale, v.cachePatch("SA1HUDRINGS"), V_SNAPTOTOP|V_SNAPTOLEFT)
+
+	if clocktype.value == 2 then
+		baseXPos = $ + scaledOffset(FRACUNIT * 48)
+	end
+
 	drawTimerDigits(v, baseXPos + scaledOffset(FRACUNIT * 63 / 2), 10 * FRACUNIT + (spacing * 2), rings, 0, 1, V_SNAPTOTOP|V_SNAPTOLEFT, translation)
 end
 
 local REF_ICON_PX = 32
 
+---@param v videolib
+---@param player player_t
 local function SA1Lives(v, player)
 	if K_IsSpecialStage(player) then return end
     local baseXPos, spacing, scale = getBasePositions()
@@ -235,6 +248,8 @@ local perfectColors = {
 
 local coolBonuses = {100,200,300,400,500,600,800,1000,1500,2000}
 
+---@param v videolib
+---@param player player_t
 hud.add(function(v, player)
     if not player.mo then return end
     
@@ -260,17 +275,15 @@ hud.add(function(v, player)
     end
     
     -- Process each bonus
-    for k, b in ipairs(player.kombibonuses or {}) do
+    for k, b in ipairs(player.kombi.bonuses or {}) do
         local bonusType = b.btype
         local isRainbow = SA2Bonuses[bonusType][2] == true
         local yPosition = kmbibonusypos + (spacing * 3 / FRACUNIT)
         
         if b.bclock > TICRATE then
-            -- Persistent bonus display
             local bonusText = tostring(coolBonuses[bonusType])
             drawBonusString(bonusText, 10, yPosition, bonusType, isRainbow)
         else
-            -- Fading bonus display
             local bonusText = SA2Bonuses[bonusType][1]
             local xOffset = (10 + (TICRATE/2)*8) - (min(b.bclock, TICRATE/2) * 8)
             drawBonusString(bonusText, xOffset, yPosition, bonusType, isRainbow)

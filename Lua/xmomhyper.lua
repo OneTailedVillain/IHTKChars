@@ -71,34 +71,34 @@ end
 
 local HYPER_SKID_SPEED_LIMIT = 5*FRACUNIT
 addHook("PlayerThink", function(player)
-	if not player.mo return end
+	if not player.mo then return end
 
-	if player.mo.skin != "kombi" return end
+	if player.mo.skin != "kombi" then return end
 
-	if player.mrce
+	if player.mrce then
 		player.mrce.canhyper = true
 	end
 
 	player.hassupermusic = true
 
 	-- Hyper Abilities Past This Point
-	if player.hyper and player.hyper.capable and player.powers[pw_super]
+	if player.hyper and player.hyper.capable and player.powers[pw_super] then
 		-- Varclocks
 		defineButtonHint(player, "custom1", "Speed Thok")
-		if ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) defineButtonHint(player, "spin", "Turbo Skid") end
-		if player.hyper.downthokboostclock
+		if ((player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)) then defineButtonHint(player, "spin", "Turbo Skid") end
+		if player.hyper.downthokboostclock then
 			player.hyper.downthokboostclock = $-1
 		end
 
 		-- Reset boost variable if we're on the ground
-		if (player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo)
+		if (player.mo.eflags & MFE_JUSTHITFLOOR) or P_IsObjectOnGround(player.mo) then
 			player.hyper.kombiboosted = false
 		end
 
 		-- Hyper Ability 1: Speed Thok
 		-- Acts mostly like a better version of Sonic's own Speed Thok below 36 FRACUNITs, but adds to current momentum past that.
 		-- Overrides Shoulder Bash, and Dash Attack by extension.
-		if ((player.cmd.buttons & BT_CUSTOM1) and not (player.lastbuttons & BT_CUSTOM1)) and not player.hyper.kombiboosted
+		if ((player.cmd.buttons & BT_CUSTOM1) and not (player.lastbuttons & BT_CUSTOM1)) and not player.hyper.kombiboosted then
 			S_StartSound(player.mo, sfx_bkpoof)
 			player.hyper.kombiboosted = true
 			if player.hyper.downthokboostclock
@@ -111,7 +111,7 @@ addHook("PlayerThink", function(player)
 				player.hyper.downthokboostclock = 0
 			else
 				P_NukeEnemies(player.mo, player.mo, 1536*FRACUNIT)
-				if player.speed < 36*FRACUNIT
+				if player.speed < 36*FRACUNIT then
 					P_InstaThrust(player.mo, player.mo.angle, 60*FRACUNIT)
 				else
 					P_Thrust(player.mo, player.mo.angle, player.speed/16)
@@ -127,10 +127,10 @@ addHook("PlayerThink", function(player)
 		then
 			player.hyper.zipskidding = true
 			player.drawangle = R_PointToAngle2(0, 0, player.mo.momx, player.mo.momy)
-			if player.speed >= HYPER_SKID_SPEED_LIMIT
+			if player.speed >= HYPER_SKID_SPEED_LIMIT then
 				P_SpawnSkidDust(player, player.realmo.radius, false)
 				player.mo.friction = FRACUNIT*63/64
-				if (player.hyper.zipskidcharge or 0)%3 == 0
+				if (player.hyper.zipskidcharge or 0)%3 == 0 then
 					S_StartSound(player.mo, sfx_ssp43)
 				end
 				player.hyper.zipskidcharge = ($ or 0)+1
@@ -138,7 +138,7 @@ addHook("PlayerThink", function(player)
 			else
 				K_ReleaseSkidCharge(player)
 			end
-		elseif not (player.cmd.buttons & BT_SPIN) and player.hyper.zipskidcharge
+		elseif not (player.cmd.buttons & BT_SPIN) and player.hyper.zipskidcharge then
 			K_ReleaseSkidCharge(player)
 		end
 	end
@@ -146,8 +146,8 @@ end)
 
 addHook("PreThinkFrame", function()
 	for player in players.iterate do
-		if not player.hyper continue end
-		if player.hyper.zipskidding
+		if not player.hyper then continue end
+		if player.hyper.zipskidding then
 			player.cmd.sidemove = 0
 			player.cmd.forwardmove = 0
 		end

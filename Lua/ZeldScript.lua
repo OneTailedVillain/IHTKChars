@@ -133,7 +133,7 @@ kombi.zeldaitems["raft"] = {
 }
 
 COM_AddCommand("k_setzeldahp", function(player, hp)
-	if not player
+	if not player then
 		return
 	end
 	player.kombi.zelda = $ or {}
@@ -141,7 +141,7 @@ COM_AddCommand("k_setzeldahp", function(player, hp)
 end)
 
 COM_AddCommand("k_setzeldamax", function(player, max)
-	if not player
+	if not player then
 		return
 	end
 	player.kombi.zelda = $ or {}
@@ -162,7 +162,7 @@ Items - {
 */
 
 COM_AddCommand("k_zelditemgive", function(player, item)
-	if not player
+	if not player then
 		return
 	end
 	player.kombi.zelda = $ or {}
@@ -196,7 +196,7 @@ end
 
 local function printTable(data, prefix)
 	prefix = prefix or ""
-	if type(data) == "table"
+	if type(data) == "table" then
 		for k, v in pairs(data or {}) do
 			local key = prefix .. k
 			if type(v) == "table" then

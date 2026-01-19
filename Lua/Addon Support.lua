@@ -140,7 +140,7 @@ local function TryInstallFoodSupport()
                 return
             end
             local player = toucher.player
-			print("Heal...")
+			--print("Heal...")
         end, MT_FOOD)
 	end
 end
@@ -181,18 +181,18 @@ local function TryInstallModernObjectSupport()
 		local vertiMom = sin(special.jmtpitch)*boostForce
 		player.kombi.forcespring = TICRATE
 		
-		if udmf
-			if special.spawnpoint.args[0] & MTF_OBJECTSPECIAL
+		if udmf then
+			if special.spawnpoint.args[0] & MTF_OBJECTSPECIAL then
 				horizMom = $*2
 			end
-			if special.spawnpoint.args[0] & MTF_OBJECTFLIP
+			if special.spawnpoint.args[0] & MTF_OBJECTFLIP then
 				vertiMom = $/2
 			end
 		else
-			if special.spawnpoint.options & MTF_OBJECTSPECIAL
+			if special.spawnpoint.options & MTF_OBJECTSPECIAL then
 				horizMom = $*2
 			end
-			if special.spawnpoint.options & MTF_AMBUSH
+			if special.spawnpoint.options & MTF_AMBUSH then
 				vertiMom = $/2
 			end
 		end
@@ -204,8 +204,8 @@ end
 local function TryInstallSolSestSupport()
 	if isConstantFreeslotted("MT_GOLF") then
 		local function DoSpecialKombiShit(thing,tmthing)
-			if tmthing.type == MT_PLAYER
-				if tmthing.z + tmthing.height > thing.z and tmthing.z < thing.z + thing.height
+			if tmthing.type == MT_PLAYER then
+				if tmthing.z + tmthing.height > thing.z and tmthing.z < thing.z + thing.height then
 					tmthing.player.kombi.ignoreairdrag = 2
 					tmthing.player.kombi.letsgogolfing = {angle = thing.angle}
 				end
@@ -218,6 +218,56 @@ local function TryInstallSolSestSupport()
 	print("Sol Sestancia support installed.")
 end
 
+local function TryInstallSRB2TPSupport()
+	if not SRB2TP_ERA_INFO then return end
+	if curHooks.srb2TP then return end
+
+	-- TGF versions
+	kombi.SPRToPatch[SPR_TBXB] = "TBXBDISP"
+	kombi.SPRToPatch[SPR_TBXR] = "TBXRDISP"
+	kombi.SPRToPatch[SPR_TBXS] = "TBXSDISP"
+
+	-- Demo versions
+	kombi.SPRToPatch[SPR_DBXB] = "DBXBDISP"
+	kombi.SPRToPatch[SPR_DBXG] = "DBXGDISP"
+	kombi.SPRToPatch[SPR_DBXI] = "DBXIDISP"
+	kombi.SPRToPatch[SPR_DBXK] = "DBXKDISP"
+	kombi.SPRToPatch[SPR_DBXR] = "DBXRDISP"
+	kombi.SPRToPatch[SPR_DBXS] = "DBXSDISP"
+	kombi.SPRToPatch[SPR_DBXY] = "DBXYDISP"
+
+	-- Final demo versions
+	kombi.SPRToPatch[SPR_FBXB] = "FBXBDISP"
+	kombi.SPRToPatch[SPR_FBXE] = "FBXEDISP"
+	kombi.SPRToPatch[SPR_FBXG] = "FBXGDISP"
+	kombi.SPRToPatch[SPR_FBXI] = "FBXIDISP"
+	kombi.SPRToPatch[SPR_FBXK] = "FBXKDISP"
+	kombi.SPRToPatch[SPR_FBXM] = "FBXMDISP"
+	kombi.SPRToPatch[SPR_FBXR] = "FBXRDISP"
+	kombi.SPRToPatch[SPR_FBXS] = "FBXSDISP"
+	kombi.SPRToPatch[SPR_FBXW] = "FBXWDISP"
+	kombi.SPRToPatch[SPR_FBXY] = "FBXYDISP"
+
+	-- 2.1 versions
+	kombi.SPRToPatch[SPR_2BXB] = "2BXBDISP"
+	kombi.SPRToPatch[SPR_2BXE] = "2BXEDISP"
+	kombi.SPRToPatch[SPR_2BXG] = "2BXGDISP"
+	kombi.SPRToPatch[SPR_2BXI] = "2BXIDISP"
+	kombi.SPRToPatch[SPR_2BXK] = "2BXKDISP"
+	kombi.SPRToPatch[SPR_2BXM] = "2BXMDISP"
+	kombi.SPRToPatch[SPR_2BXP] = "2BXPDISP"
+	kombi.SPRToPatch[SPR_2BXR] = "2BXRDISP"
+	kombi.SPRToPatch[SPR_2BXS] = "2BXSDISP"
+	kombi.SPRToPatch[SPR_2BXW] = "2BXWDISP"
+	kombi.SPRToPatch[SPR_2BXY] = "2BXYDISP"
+
+	-- Silver ring
+	kombi.SPRToPatch[SPR_SILR] = "SILRDISP"
+
+	print("Sonic Robo Blast 2: The Past support installed.")
+	curHooks.srb2TP = true
+end
+
 -- Central "addon support" check
 
 local function CheckAddons()
@@ -226,6 +276,7 @@ local function CheckAddons()
 	TryInstallFoodSupport()
 	TryInstallModernObjectSupport()
 	TryInstallSolSestSupport()
+	TryInstallSRB2TPSupport()
 	if PlayerAnimInfo and not PlayerAnimInfo.kombi then
 		PlayerAnimInfo.kombi = PlayerAnimInfo.sonic
 		PlayerAnimInfo.kombi.dashFrames = {0, 1, 2, 3}
@@ -237,10 +288,10 @@ CheckAddons()
 addHook("AddonLoaded", CheckAddons)
 
 function A_ExtraLife(mo)
-	if use1upSound or CV_FindVar("1upsound").value or ultimatemode or not exerage super(mo) return end
+	if use1upSound or CV_FindVar("1upsound").value or ultimatemode or not exerage then super(mo) return end
 	
-	if mo.target and mo.target.valid and mo.target.player
-		if mo.type == MT_1UP_ICON and mo.tracer
+	if mo.target and mo.target.valid and mo.target.player then
+		if mo.type == MT_1UP_ICON and mo.tracer then
 			mo.sprite = SPR_TV1P
 		end
 		

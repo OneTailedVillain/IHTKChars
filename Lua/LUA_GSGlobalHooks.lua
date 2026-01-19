@@ -2,13 +2,13 @@ kombi.flagblocklist = MF_MISSILE|MF_SCENERY|MF_AMBIENT|MF_BOSS|MF_NIGHTSITEM|MF_
 
 local function BoxIconSpawn(mo)
     local targetSkin = mo.target.skin
-    local eligible = kombiwhogetswl4stuff[targetSkin]
+    local eligible = kombi.getGameID(targetSkin)
 
     if eligible then
         if mo.info.seesound == sfx_itemup then
             mo.info.seesound = sfx_saring
         end
-    else
+	else
         if mo.info.seesound == sfx_saring then
             mo.info.seesound = sfx_itemup
         end
@@ -54,7 +54,7 @@ local function SpringSFXReplace(mo, movemo)
     local vForce      = mo.info.mass * P_MobjFlip(mo)
     local springAngle = mo.angle
 
-    if kombiwhogetswl4stuff[movemo.skin] then
+    if kombi.getGameID(movemo.skin) then
         setTwirlStatus(movemo.player, hForce, vForce, springAngle)
         if mo.info.painsound == sfx_spring then
             mo.info.painsound = sfx_saspng
@@ -176,6 +176,11 @@ end
 
 addHook("MobjCollide", flipIfBootStomp, MT_PLAYER)
 
+local function MonitorDisp(target, _, src)
+	if not src.player then return end
+	kombi.addMonitorContentEntry(src.player, states[target.info.spawnstate].sprite)
+end
+
 /*
 ╔════════════════════════════╗═════════════════════════════════════════════════════════════════════════════════#
 ║     	ACTUAL CODE		     ║  Below is the actual core you want to use. Keep your local functions above it!
@@ -187,16 +192,20 @@ SemiGlobal = A local table keeping track of which objects got hooks assigned alr
 */
 local SemiGlobal = {}
 local function GSAddonLoad(_)
-	for type = 1,max(1, (#mobjinfo)-1) do local INFO=mobjinfo[type] if INFO==nil or (SemiGlobal[type]) continue end --
-		if (INFO.flags & MF_BOXICON) --For all objects with the MF_MONITOR flag, add a hook!
+	for type = 1,max(1, (#mobjinfo)-1) do local INFO=mobjinfo[type] if INFO==nil or (SemiGlobal[type]) then continue end --
+		if (INFO.flags & MF_BOXICON) then --For all objects with the MF_MONITOR flag, add a hook!
 			SemiGlobal[type] = true --Adding this is crucial! It prevents hooks from being added multiple times.
 			addHook("MobjThinker", BoxIconSpawn, type) --This is how you should add hooks.
 		end
-		if (INFO.flags & MF_SPRING)
+		if (INFO.flags & MF_MONITOR) then
+			SemiGlobal[type] = true
+			addHook("MobjDeath", MonitorDisp, type)
+		end
+		if (INFO.flags & MF_SPRING) then
 			SemiGlobal[type] = true
 			addHook("MobjCollide", SpringSFXReplace, type)
 		end
-		if not (INFO.flags & kombi.flagblocklist)
+		if not (INFO.flags & kombi.flagblocklist) then
 			SemiGlobal[type] = true
 			addHook("MobjThinker", trezFlipThinker, type)
 		end

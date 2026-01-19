@@ -1,3 +1,32 @@
+-- Compatibility wrapper: maps old CustomFontString(...) -> drawInFont(...)
+local function CustomFontString(v, x, y, str, fontName, flags, align, scale, color)
+	-- Basic guards / defaults
+	if type(flags) ~= "number" then flags = 0 end
+	if type(align) ~= "string" then align = nil end
+
+	if scale == nil then
+		-- convert integer coords to fixed point
+		x = (x or 0) * FRACUNIT
+		y = (y or 0) * FRACUNIT
+		scale = FRACUNIT
+	end
+
+	local cmap = nil
+	if color ~= nil then
+		cmap = v.getColormap(nil, color)
+	end
+
+	-- Ensure the string is a string
+	str = tostring(str or "")
+
+	-- Call drawInFont with the mapped arguments
+	if type(drawInFont) == "function" then
+		drawInFont(v, x, y, scale, fontName, str, flags, align, cmap, nil, nil, nil)
+	else
+		error("drawInFont is not available -- ensure HUDLib is loaded before calling CustomFontString()")
+	end
+end
+
 -- slice heights
 local borderHeight     = 12
 local borderMainHeight = 18
@@ -62,9 +91,6 @@ for cat,stats in pairs(statSets) do
     resultItems[cat] = keysList
 end
 
-K_SetupFont("S2FNT",0,4)
-K_SetupFont("SA1NM",0,8)
-
 local resultsItemsStart = TICRATE*4/3
 local resultsItemTiming = TICRATE/3
 local resultsPhaseWaits = {TICRATE, TICRATE, TICRATE, TICRATE}
@@ -119,8 +145,70 @@ local function clamp(value, min, max)
     end
 end
 
+local ANGLE_30  = FixedAngle(FRACUNIT*30)
+local ANGLE_330 = FixedAngle(FRACUNIT*330)
+local ANGLE_210 = FixedAngle(FRACUNIT*210)
+local ANGLE_150 = FixedAngle(FRACUNIT*150)
+
+---@param v videolib
+---@param player player_t
+---@param emeralds integer
+local function drawCurrentEmeralds(v, player, emeralds)
+    -- Pre-cache emerald patches
+    local emeraldpics = {}
+    for i = 0, 6 do
+        emeraldpics[i] = v.cachePatch("CHAOS" .. (i + 1))
+    end
+
+    -- Base coordinates
+    local centerX = BASEVIDWIDTH / 2
+    local centerY = 90
+    
+    -- Emerald positions in a circle (except center emerald)
+    local radius = 28  -- Radius for the circle
+    local emeraldAngles = {
+        ANGLE_90,    -- EMERALD1 (top)
+        ANGLE_30,    -- EMERALD2 (top-right)
+        ANGLE_330,   -- EMERALD3 (bottom-right)
+        ANGLE_270,   -- EMERALD4 (bottom)
+        ANGLE_210,   -- EMERALD5 (bottom-left)
+        ANGLE_150,   -- EMERALD6 (top-left)
+        0            -- EMERALD7 (center - will be handled separately)
+    }
+
+    -- Draw each emerald if collected
+    for i = 0, 6 do
+        if (emeralds & (1 << i)) ~= 0 then
+            if i == 6 then
+                -- Center emerald (special case)
+                v.draw(centerX - 11, centerY - 11, emeraldpics[6])
+            else
+                -- Circular positioned emeralds
+                local angle = emeraldAngles[i + 1]
+                local offsetX = FixedMul(cos(-angle), radius * FRACUNIT)
+                local offsetY = FixedMul(sin(-angle), radius * FRACUNIT)
+                
+                -- Convert to integer coordinates and center the emerald
+                local x = centerX + FixedInt(offsetX) - 11
+                local y = centerY + FixedInt(offsetY) - 11
+                
+                v.draw(x, y, emeraldpics[i])
+            end
+        end
+    end
+end
+
+local function highestbit(x)
+    local bit = 1
+    while bit <= x do
+        bit = bit << 1
+    end
+    return bit >> 1
+end
+
 local phaseLogic = {
     [1] = {  -- Score Tally Screen
+---@param player player_t
         think = function(player)
             local pk = player.kombi
             local countDown = kombi.trueExiting - player.exiting
@@ -175,6 +263,8 @@ local phaseLogic = {
 			end
         end,
 
+---@param v videolib
+---@param player player_t
 		hud = function(v, player)
 			local pk = player.kombi
 			if not pk.hasResultsOpen then return end
@@ -226,7 +316,7 @@ local phaseLogic = {
 				else
 					x, y = pos[3][1] + footerPos.x, pos[3][2] + footerPos.y
 				end
-				customhud.CustomFontString(v, x - 160, y,
+				CustomFontString(v, x - 160, y,
 					friendlynames[ks[i]], "S2FNT", V_HUDTRANS, "left", nil, SKINCOLOR_SILVER)
 			end
 
@@ -253,7 +343,7 @@ local phaseLogic = {
 					-- build a "[m]:[ss]:[cc]" string
 					local timestr = string.format("%d:%02d:%02d", minutes, seconds, centis)
 
-					customhud.CustomFontString(
+					CustomFontString(
 					  v,
 					  (x0 - 160) * FRACUNIT,
 					  y0 * FRACUNIT,
@@ -265,7 +355,7 @@ local phaseLogic = {
 					  SKINCOLOR_SILVER
 					)
 				else
-					customhud.CustomFontString(
+					CustomFontString(
 					  v,
 					  (x0 - 160) * FRACUNIT,
 					  y0 * FRACUNIT,
@@ -281,7 +371,8 @@ local phaseLogic = {
 		end
     },
 
-    [2] = {
+    [2] = { -- Ring Bank Screen
+---@param player player_t
         think = function(player)
 			local pk = player.kombi
 			local pos = 96
@@ -335,14 +426,16 @@ local phaseLogic = {
 			end
 		end,
 
+---@param v videolib
+---@param player player_t
         hud = function(v, player)
 			local pk = player.kombi
 			local campaignKey = mapheaderinfo[spstage_start].lvlttl .. "_act" .. tostring(mapheaderinfo[spstage_start].actnum)
             v.draw(160, 100, cachePatch(v, "SABRINGS"), V_50TRANS)
 			v.drawScaled(103*FRACUNIT, 106*FRACUNIT, FRACUNIT/2, v.getSpritePatch(SPR_RING, A, 0), V_HUDTRANS) -- move this right by 11 for accuracy; current position just looks better
-			customhud.CustomFontString(v, 119, 94, -- same here
+			CustomFontString(v, 119, 94, -- same here
 					":", "S2FNT", V_HUDTRANS, "right", nil, SKINCOLOR_SILVER)
-			customhud.CustomFontString(  -- same here too but move it left
+			CustomFontString(  -- same here too but move it left
 					  v,
 					  226 * FRACUNIT,
 					  91 * FRACUNIT,
@@ -356,9 +449,12 @@ local phaseLogic = {
         end
     },
 
-	[3] = {
+	[3] = { -- Mission C Complete Screen
+---@param player player_t
         think = function(player)
 			local pk = player.kombi
+			local isspec = K_IsSpecialStage(player)
+
 			local pos = clamp(((pk.missionClock or 0) * 36) + 96 , 96, 192)
 			if player.awayviewmobj and player.awayviewmobj.type == MT_ALTVIEWMAN then
 				P_MoveOrigin(player.awayviewmobj, player.mo.x + cos(player.kombi.victangle) * pos, player.mo.y + sin(player.kombi.victangle) * pos, player.kombi.viccamzpos)
@@ -374,6 +470,12 @@ local phaseLogic = {
 					else
 						S_StartSound(player.mo, quote.bad)
 					end
+				elseif isspec then
+					if stagefailed then
+						S_StartSound(player.mo, quote.bad)
+					else
+						S_StartSound(player.mo, quote.best)
+					end
 				else
 					S_StartSound(player.mo, quote.good)
 				end
@@ -382,8 +484,11 @@ local phaseLogic = {
 			if pk.missionClock == missionIconStretchInTime + missionIconWaitToFadeTime + missionIconFadeTime then return true end
 		end,
 
+---@param v videolib
+---@param player player_t
         hud = function(v, player)
 			local pk = player.kombi
+			local isspec = K_IsSpecialStage(player)
 
 			v.draw(160, 100, cachePatch(v, "SABLEVELX"), V_50TRANS)
 
@@ -404,26 +509,47 @@ local phaseLogic = {
 
 			local alphaLvl = ease.linear(fadeNorm, 10, 0)
 
-			customhud.CustomFontString(v, 160, 131, -- same here
-					"LEVEL C COMPLETE", "S2FNT", V_HUDTRANS, "center", nil, SKINCOLOR_SILVER)
+			if not isspec then
+				CustomFontString(v, 160, 131, -- same here
+						"LEVEL C COMPLETE", "S2FNT", V_HUDTRANS, "center", nil, SKINCOLOR_SILVER)
 
-			if alphaLvl <= 0 then
-				return
-			end
-			local truealpha
-			if alphaLvl >= 10 then
-				truealpha = 0
+				if alphaLvl <= 0 then
+					return
+				end
+				local truealpha
+				if alphaLvl >= 10 then
+					truealpha = 0
+				else
+					truealpha = (10 - alphaLvl) << V_ALPHASHIFT -- Somehow this gets flipped, so... don't
+				end
+
+				-- 6) Final draw
+				v.drawStretched(
+					160*FRACUNIT, 100*FRACUNIT,
+					FRACUNIT, missionStretch,
+					cachePatch(v, "SABMISSION1"),
+					truealpha
+				)
 			else
-				truealpha = (10 - alphaLvl) << V_ALPHASHIFT -- Somehow this gets flipped, so... don't
-			end
+				local lastEmer = highestbit(emeralds)
+				local display = emeralds
+				if alphaLvl >= 1 and alphaLvl < 10 then
+					if leveltime % 2 then
+						display = $ & ~lastEmer
+					end
+				elseif alphaLvl >= 10 then
+					display = $ & ~lastEmer
+				end
+				drawCurrentEmeralds(v, player, display)
 
-			-- 6) Final draw
-			v.drawStretched(
-				160*FRACUNIT, 100*FRACUNIT,
-				FRACUNIT, missionStretch,
-				cachePatch(v, "SABMISSION1"),
-				truealpha
-			)
+				if stagefailed then
+					CustomFontString(v, 160, 131, -- same here
+							"SPECIAL STAGE FAILED", "S2FNT", V_HUDTRANS, "center", nil, SKINCOLOR_SILVER)
+				else
+					CustomFontString(v, 160, 131, -- same here
+							"SPECIAL STAGE COMPLETE", "S2FNT", V_HUDTRANS, "center", nil, SKINCOLOR_SILVER)
+				end
+			end
 		end
     },
 }
@@ -498,13 +624,14 @@ local function buildStatsForCategory(category, includeTreasure)
     return stats
 end
 
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if PSO then return end
 	if not player.exiting then return end
     local pk = player.kombi
 
     -- fake‑intermission exit clock logic
-    if kombiwhogetswl4stuff[player.realmo.skin] and not Style_Pack_Active then
+    if kombi.getGameID(player.realmo.skin) and not Style_Pack_Active then
         if player.exiting>100 then player.exiting=player.exiting-1 end
         if player.exiting>0 then
 			if Nines_InProgress then player.alreadyextended = true return end
@@ -547,22 +674,27 @@ addHook("PlayerThink", function(player)
             pk.hasResultsOpen = true
         end
     end
-
+/*
+	if mapheaderinfo[gamemap].nextlevel > 1100 then
+		G_SetCustomExitVars(743, 1)
+	end
+*/
 	if player.kombi.forceangle then
 		player.drawangle = player.kombi.forceangle
 	end
 
-	local verticalDist = (player.mo.z + 20 * FRACUNIT) - player.kombi.viccamzpos
-	player.kombi.viccamzpos = $ + FixedMul(player.mo.momz, FRACUNIT * 3 / 6) + FixedMul(verticalDist, FRACUNIT * 2 / 5)
 
 	if player.awayviewmobj and player.awayviewmobj.type == MT_ALTVIEWMAN then
+		local verticalDist = (player.mo.z + 20 * FRACUNIT) - player.kombi.viccamzpos
+		player.kombi.viccamzpos = $ + FixedMul(player.mo.momz, FRACUNIT * 3 / 6) + FixedMul(verticalDist, FRACUNIT * 2 / 5)
+
 		if not player.kombi.victangle then player.kombi.victangle = player.drawangle end
 		local intendedDist = (pk.currentPhase or 0) >= 3 and 192 or 96
 		P_MoveOrigin(player.awayviewmobj, player.mo.x + cos(player.kombi.victangle) * intendedDist, player.mo.y + sin(player.kombi.victangle) * intendedDist, player.kombi.viccamzpos)
-	end
 
-	local horizontalDist = R_PointToDist2(player.awayviewmobj.x, player.awayviewmobj.y, player.mo.x, player.mo.y)
-	player.awayviewaiming = R_PointToAngle2(0, 0, horizontalDist, verticalDist)
+		local horizontalDist = R_PointToDist2(player.awayviewmobj.x, player.awayviewmobj.y, player.mo.x, player.mo.y)
+		player.awayviewaiming = R_PointToAngle2(0, 0, horizontalDist, verticalDist)
+	end
 
     if not pk.hasResultsOpen then return end
 	if player.kombi.dontholdusup then return end
@@ -636,7 +768,11 @@ addHook("PlayerThink", function(player)
 		player.kombi.currentPhase = nil
 		player.kombi.dontholdusup = true
 		player.kombi.hasResultsOpen = false
-		G_ExitLevel()
+		if mapheaderinfo[gamemap].nextlevel > 1100 then
+			player.exiting = 1
+		else
+			G_ExitLevel()
+		end
 	end
 
     -- Once the current phase returns TRUE, start counting down
@@ -664,11 +800,13 @@ addHook("PlayerThink", function(player)
 	end
 end)
 
+---@param v videolib
+---@param player player_t
 local function SA1ResultsScreen(v, player)
     local pk = player.kombi
     if not pk.hasResultsOpen or not pk.currentPhase then return end
 
     -- call the HUD portion of the active phase
-    phaseLogic[pk.currentPhase].hud(v, player)
+   phaseLogic[pk.currentPhase].hud(v, player)
 end
 customhud.AddItem("sa1intermission", "GeneralSA1", SA1ResultsScreen, "game", 10)

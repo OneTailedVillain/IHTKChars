@@ -8,6 +8,8 @@ local function getHudInfo(hudConstant)
 	}
 end
 
+local cv_cooplives = CV_FindVar("cooplives")
+
 local vanillaHuds = {}
 
 function vanillaHuds.score(v, player)
@@ -29,6 +31,7 @@ function vanillaHuds.lives(v, player)
 			   liveBkPatch, hud.flags | V_PERPLAYER | V_HUDTRANS)
   
   local facePatch, colormap
+  local st_translucency
   if player.spectator then
 	colormap = v.getColormap(player.skin, SKINCOLOR_CLOUDY)
 	facePatch = v.getSprite2Patch(player.skin, SPR2_XTRA, player.powers[pw_super] > 0, A, 1)
@@ -56,10 +59,10 @@ function vanillaHuds.lives(v, player)
   end
 
   -- Determine the lives counter or team/role text
+  local v_colmap = V_YELLOWMAP
   if player.spectator then
 	v_colmap = V_GRAYMAP
   else
-	local v_colmap = V_YELLOWMAP
 	local livescount, notgreyedout, candrawlives = 0, false, false
 
 	if G_TagGametype() and (player.pflags & PF_TAGIT) then
@@ -77,7 +80,7 @@ function vanillaHuds.lives(v, player)
 		livescount = 0
 		notgreyedout = (player.lives > 0)
 		for _, p in ipairs(players) do
-		  if not p.ingame or p.lives < 1 then continue end
+		  if p.lives < 1 then continue end
 		  if p.lives > 1 then notgreyedout = true end
 		  if p.lives == INFLIVES then
 			livescount = INFLIVES
@@ -256,7 +259,270 @@ function vanillaHuds.rings(v, player)
   v.drawNum(getHudInfo(ringHudConstant).x, getHudInfo(ringHudConstant).y, ringnum, ringFlags)
 end
 
+local lt_titlecard = false
+local lt_start = false
+
+--
+-- Returns true if the current level has a title card.
+--
+local function G_IsTitleCardAvailable()
+	--[[
+	-- The current level header explicitly disabled the title card.
+	local titleflag = LF_NOTITLECARDFIRST
+
+	if modeattacking ~= ATTACKING_NONE then
+		titleflag = LF_NOTITLECARDRECORDATTACK
+    end
+
+	if mapheaderinfo[gamemap].levelflags & titleflag then
+		return false
+    end
+
+	-- The current gametype doesn't have a title card.
+	if gametyperules & GTR_NOTITLECARD then
+		return false
+    end
+	]]
+	-- The current level has no name.
+	if not mapheaderinfo[gamemap].lvlttl then
+		return false
+    end
+
+	-- The title card is available.
+	return true
+end
+
+local lt_patches = {}
+local lt_scroll = 0
+local lt_mom = 0
+local lt_zigzag = 0
+
+local lt_ticker, lt_lasttic = 0, 0
+local lt_exitticker, lt_endtime = 0, 0
+
+--
+-- Load the graphics for the title card.
+-- Don't let LJ see this
+--
+local function ST_cacheLevelTitle(v)
+	local function SETPATCH(default, warning, custom, idx, v)
+	    local patlumpnum = LUMPERROR
+	    if mapheaderinfo[gamemap].custom then
+	        local patlumpnum = mapheaderinfo[gamemap].custom
+	        if patlumpnum ~= LUMPERROR then
+	            lt_patches[idx] = v.cachePatch(patlumpnum)
+	        end
+	    end
+	    if patlumpnum == LUMPERROR then
+	        if not (mapheaderinfo[gamemap].levelflags & LF_WARNINGTITLE) then
+	            lt_patches[idx] = v.cachePatch(default, PU_HUDGFX)
+	        else
+	            lt_patches[idx] = v.cachePatch(warning, PU_HUDGFX)
+	        end
+	    end
+	end
+
+	SETPATCH("LTACTBLU", "LTACTRED", ltactdiamond, 0, v)
+	SETPATCH("LTZIGZAG", "LTZIGRED", ltzzpatch, 1, v)
+	SETPATCH("LTZZTEXT", "LTZZWARN", ltzztext, 2, v)
+end
+
+--
+-- lt_start the title card.
+--
+local function ST_lt_startTitleCard()
+    lt_titlecard = true
+	-- cache every HUD patch used
+	lt_start = true
+
+	-- initialize HUD variables
+	lt_ticker = 0
+	lt_exitticker = 0
+	lt_lasttic = 0
+	lt_endtime = 2*TICRATE + 10
+	lt_scroll = 320 * FRACUNIT
+	lt_mom = 0
+end
+
+local lastLevelTime = INT32_MAX
+
+addHook("MapChange", function(mapid)
+	if not G_IsTitleCardAvailable() then return end
+	lastLevelTime = INT32_MAX
+	ST_lt_startTitleCard()
+end)
+
+--
+-- Run the title card.
+-- Called from ST_Ticker.
+--
+local function ST_runTitleCard()
+	if not lt_titlecard or not G_IsTitleCardAvailable() then
+		return
+    end
+
+	if lt_ticker >= (lt_endtime + TICRATE) then
+        lt_titlecard = false
+		return
+    end
+
+	if lt_ticker < 115 then
+		-- tick
+		lt_ticker = $+1
+		if lt_ticker >= lt_endtime then
+			lt_exitticker = $+1
+        end
+
+		-- scroll to screen (level title)
+		if not lt_exitticker then
+			if abs(lt_scroll) > FRACUNIT then
+				lt_scroll = $-(lt_scroll>>2)
+			else
+				lt_scroll = 0
+            end
+		-- scroll away from screen (level title)
+		else
+			lt_mom = $-FRACUNIT*6
+			lt_scroll = $+lt_mom
+		end
+
+		-- scroll to screen (zigzag)
+		if not lt_exitticker then
+			if abs(lt_zigzag) > FRACUNIT then
+				lt_zigzag = $+(abs(lt_zigzag)>>2)
+			else
+				lt_zigzag = 0
+            end
+		-- scroll away from screen (zigzag)
+		else
+			lt_zigzag = $+lt_mom
+        end
+	end
+end
+
+-- For ST_drawTitleCard
+-- Returns the width of the act num patch(es)
+local function V_LevelActNumWidth(num, v)
+	local result = 0;
+
+	if num == 0 then
+		result = v.cachePatch("TTL"..num).width
+    end
+
+	while num > 0 and num <= 99 do
+		result = result + v.cachePatch("TTL"+num%10).width
+		num = num/10
+	end
+
+	return result
+end
+
+-- Draw an act number for a level title
+local function V_DrawLevelActNum(x, y, num, flags, v)
+	if num > 99 then
+		return -- not supported
+    end
+
+	while num > 0 do
+		if num > 9 then -- if there are two digits, draw second digit first
+			v.draw(x + (V_LevelActNumWidth(num) - V_LevelActNumWidth(num%10)), y, v.cachePatch("TTL0"..(num%10)), flags)
+		else
+			v.draw(x, y, v.cachePatch("TTL0"..num), flags)
+        end
+		num = $/10
+	end
+end
+
+local function V_DrawCenteredString(x, y, string, option, v)
+	x = x-v.stringWidth(string, option)/2
+	v.drawString(x, y, string, option)
+end
+
+--
+-- Draw the title card itself.
+--
+local function ST_drawTitleCard(v, player)
+	if not lt_titlecard then
+        return
+    end
+	if leveltime != lastLevelTime then
+		ST_runTitleCard()
+	end
+    if lt_start then
+        ST_cacheLevelTitle(v)
+        lt_zigzag = -(lt_patches[1].width * FRACUNIT)
+        lt_start = false
+    end
+	local lvlttl = mapheaderinfo[gamemap].lvlttl
+	local subttl = mapheaderinfo[gamemap].subttl
+	local actnum = mapheaderinfo[gamemap].actnum
+	local lvlttlxpos, ttlnumxpos, zonexpos
+	local subttlxpos = 320/2
+	local ttlscroll = FixedInt(lt_scroll)
+	local zzticker
+	local actpat, zigzag, zztext
+	local colornum = player.skincolor
+	local colormap
+
+	colormap = v.getColormap(TC_DEFAULT, colornum)
+
+	if not G_IsTitleCardAvailable() then
+		return
+    end
+
+	if (lt_ticker-lt_lasttic) > 1 then
+		lt_ticker = lt_lasttic+1
+    end
+
+	ST_cacheLevelTitle(v)
+	actpat = lt_patches[0]
+	zigzag = lt_patches[1]
+	zztext = lt_patches[2]
+
+	lvlttlxpos = ((320/2) - (v.levelTitleWidth(lvlttl)/2))
+
+	if actnum > 0 then
+		lvlttlxpos = $-V_LevelActNumWidth(actnum, v)
+    end
+
+	ttlnumxpos = lvlttlxpos + v.levelTitleWidth(lvlttl)
+	zonexpos = ttlnumxpos - v.levelTitleWidth("Zone")
+	ttlnumxpos = $+1
+
+	if lvlttlxpos < 0 then
+		lvlttlxpos = 0
+    end
+
+	if not splitscreen or (splitscreen and stplyr == players[displayplayer]) then
+		zzticker = lt_ticker
+		v.draw(FixedInt(lt_zigzag), (-zzticker) % zigzag.height, zigzag, V_SNAPTOTOP|V_SNAPTOLEFT, colormap)
+		v.draw(FixedInt(lt_zigzag), (zigzag.height-zzticker) % zigzag.height, zigzag, V_SNAPTOTOP|V_SNAPTOLEFT, colormap)
+		v.draw(FixedInt(lt_zigzag), (-zztext.height+zzticker) % zztext.height, zztext, V_SNAPTOTOP|V_SNAPTOLEFT, colormap)
+		v.draw(FixedInt(lt_zigzag), (zzticker) % zztext.height, zztext, V_SNAPTOTOP|V_SNAPTOLEFT, colormap)
+	end
+
+	if actnum then
+		if not splitscreen then
+			if actnum > 9 then -- slightly offset the act diamond for two-digit act numbers
+				v.draw(ttlnumxpos + (V_LevelActNumWidth(actnum)/4) + ttlscroll, 104 - ttlscroll, actpat, 0, colormap)
+			else
+				v.draw(ttlnumxpos + ttlscroll, 104 - ttlscroll, actpat, 0, colormap)
+            end
+		end
+		V_DrawLevelActNum(ttlnumxpos + ttlscroll, 104, actnum, V_PERPLAYER, v)
+	end
+
+	v.drawLevelTitle(lvlttlxpos - ttlscroll, 80, lvlttl, V_PERPLAYER)
+	if not (mapheaderinfo[gamemap].levelflags & LF_NOZONE) then
+		v.drawLevelTitle(zonexpos + ttlscroll, 104, "Zone", V_PERPLAYER)
+    end
+	V_DrawCenteredString(subttlxpos - ttlscroll, 135, subttl, V_PERPLAYER|V_ALLOWLOWERCASE, v)
+
+	lt_lasttic = lt_ticker
+end
+
 customhud.SetupItem("score", "chocolate", vanillaHuds.score, "game", 3)
 customhud.SetupItem("rings", "chocolate", vanillaHuds.rings, "game", 3)
 customhud.SetupItem("time", "chocolate", vanillaHuds.time, "game", 3)
 customhud.SetupItem("lives", "chocolate", vanillaHuds.lives, "game", 3)
+customhud.SetupItem("stagetitle", "chocolate", ST_drawTitleCard, "game", 3)

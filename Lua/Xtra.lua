@@ -1,6 +1,6 @@
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+	for _,slot in ipairs({...}) do
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 
@@ -140,19 +140,19 @@ local introtracks = {
 	["_wl3ti"] = true,
 	["wl3int"] = true,
 }
-
-if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
+/*
+if not srb2p then -- This isn't Wario Land 4-coded... BLOCKED!
 	rawset(_G, "cv_kombiwl4titlescreen", CV_RegisterVar({ -- I'm the old SRB2! I want normal title screens!
 	name = "k_wl4title",
 	defaultvalue = "On",
 	flags = CV_SAVE|CV_SHOWMODIF|CV_NETVAR,
 	PossibleValue = {On = 1, Off = 0},
 	}))
-	if menuactive == true
+	if menuactive == true then
 		kombiwl4scene = 0
 	end
 	hud.add(function(v, player)
-		if not cv_kombiwl4titlescreen.value return end
+		if not cv_kombiwl4titlescreen.value then return end
 		elapsed = $ + 1
 		v.drawFill() -- background. TODO: Make sure that we really want to hardcode this to always be black.
 		local gameScenes = {
@@ -176,23 +176,23 @@ if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
 					v.draw(208, 145, v.getSpritePatch(SPR_WARIOLANDWHEEL, A, 0, FixedAngle(elapsed * 12 * FRACUNIT)), 0)
 					-- Title Card Animation
 					local titleOpacity = (-elapsed / 10) + 34
-					if titleOpacity <= 0
+					if titleOpacity <= 0 then
 						v.draw(0, 0, v.cachePatch("WL4TITLE"), min(max(2 ^ (((-elapsed / 10) + 40) + 15), 65536), 589824))
-					elseif (-elapsed / 10) + 40 <= 0
+					elseif (-elapsed / 10) + 40 <= 0 then
 						v.draw(0, 0, v.cachePatch("WL4TITLE"))
 					end
 				end,
 				[1] = function() -- Scene 1: Nintendo Presents...
 					local stretch = ease.outback(FixedDiv(min(elapsed-TICRATE/2, 14), 14), 0, FRACUNIT)
 					local alphalevel = max(min((elapsed-TICRATE*5/2 or 0)/2, 10), 0)
-					if alphalevel == 10
+					if alphalevel == 10 then
 						return true
 					end
 					local logo = v.cachePatch("WL4NINTENDO")
 					v.drawStretched(160*FRACUNIT, 100*FRACUNIT, max(FixedDiv(FRACUNIT, max(stretch,1)), FixedDiv(1, logo.height)), max(stretch, 1), logo, alphalevel<<V_ALPHASHIFT)
-					if elapsed-TICRATE/2 >= TICRATE
+					if elapsed-TICRATE/2 >= TICRATE then
 						alphalevel = $+10-min((elapsed-TICRATE or 0)/4, 10)
-						if alphalevel == 10
+						if alphalevel == 10 then
 							return
 						end
 						v.draw(160, 121, v.cachePatch("WL4NPRESENTS"), alphalevel<<V_ALPHASHIFT)
@@ -200,31 +200,31 @@ if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
 				end,
 				[2] = function() -- Scene 2: Somewhere in a back alley...
 					local ypos = min(max((elapsed/2)-30, 0), 53)
-					if elapsed == 136+TICRATE
+					if elapsed == 136+TICRATE then
 						return true
 					end
 					local alphalevel = 10-max(min((elapsed or 0)/3, 10), 0)
-					if alphalevel == 10
+					if alphalevel == 10 then
 						return
 					end
 					v.draw(160, -ypos, v.cachePatch("WL4INTRO1"), alphalevel<<V_ALPHASHIFT)
 				end,
 				[3] = function() -- Scene 3: In comes Wario.
 					local doorbust = TICRATE*3/2
-					if elapsed == doorbust
+					if elapsed == doorbust then
 						v.draw(160, 100, v.cachePatch("WL4SC3WARIO1"))
-					elseif elapsed == doorbust+1
+					elseif elapsed == doorbust+1 then
 						v.draw(160, 100, v.cachePatch("WL4SC3WARIO2"))
-					elseif elapsed > doorbust
+					elseif elapsed > doorbust then
 						v.draw(160, 100, v.cachePatch("WL4SC3WARIO3"))
-						if elapsed == doorbust+TICRATE*2
+						if elapsed == doorbust+TICRATE*2 then
 							return true
 						end
 					end
 				end,
 				[4] = function() -- Scene 4: Wario gets into his car. Cue music.
 					local xpos = (elapsed/2)-30
-					if xpos > 106
+					if xpos > 106 then
 						xpos = 106 + (xpos-106)/2
 					end
 					xpos = max(xpos, 0)
@@ -233,30 +233,30 @@ if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
 					local alphalevel = 10-max(min((elapsed or 0)/6, 10), 0)
 					local carstartsat = TICRATE*13/3
 					local carstarttime = TICRATE*4/3
-					if alphalevel == 10
+					if alphalevel == 10 then
 						return
 					end
 					local garagedooropening = 64
 					local prefix = 1
 					local openingdivisor = 8
 					-- car SHOULD start by the time 4 rows of white come into view. reflect that here.
-					if elapsed-(242-openingdivisor*4) >= carstartsat
+					if elapsed-(242-openingdivisor*4) >= carstartsat then
 						garagedooropening = $-(elapsed-(242-openingdivisor*4)-carstartsat or 0)/8
-						if garagedooropening <= 38
+						if garagedooropening <= 38 then
 							return true
-						elseif garagedooropening == 45
+						elseif garagedooropening == 45 then
 							S_ChangeMusic("_wl4ti", true)
 							prefix = 4
-						elseif garagedooropening <= 55
+						elseif garagedooropening <= 55 then
 							prefix = 4
-						elseif garagedooropening <= 60
+						elseif garagedooropening <= 60 then
 							prefix = 3
-						elseif garagedooropening <= 62
+						elseif garagedooropening <= 62 then
 							prefix = 2
 						end
 					end
-					if elapsed-242 >= carstartsat
-						if elapsed-242-carstartsat >= carstarttime
+					if elapsed-242 >= carstartsat then
+						if elapsed-242-carstartsat >= carstarttime then
 							carbodyoffset = FixedInt(sin(FixedAngle(elapsed*FRACUNIT*32))*3) -- TICRATE*32 Hz, 3 Amp
 						else
 							carbodyoffset = FixedInt(sin(FixedAngle(elapsed*FRACUNIT*64))*5) -- TICRATE*64 Hz, 5 Amp
@@ -264,23 +264,23 @@ if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
 					end
 					v.drawFill(160-xpos, ypos-40, 303, 64, 0)
 					v.drawFill(160-xpos, ypos-40, 303, garagedooropening, 31)
-					v.draw(311-xpos, ypos, v.cachePatch("WL4INTRO3-\$prefix\1"), alphalevel<<V_ALPHASHIFT)
-					v.draw(366-xpos, ypos-40+carbodyoffset, v.cachePatch("WL4INTRO3-\$prefix\2"), alphalevel<<V_ALPHASHIFT)
+					v.draw(311-xpos, ypos, v.cachePatch("WL4INTRO3-" .. prefix .. "1"), alphalevel<<V_ALPHASHIFT)
+					v.draw(366-xpos, ypos-40+carbodyoffset, v.cachePatch("WL4INTRO3-" .. prefix .. "2"), alphalevel<<V_ALPHASHIFT)
 				end,
 				[5] = function() -- Scene 4: Wario speeds down the street.
 					-- the car flashes the screen at frame 19@60FPS, fades by frame 25.
 					-- Wario's car takes 60@60FPS to stop moving.
 					local xpos = ease.outsine(FixedDiv(min(elapsed, TICRATE), TICRATE), 0, 160)
 					local caroffset = FixedInt(sin(FixedAngle(elapsed*FRACUNIT*32))*2) -- TICRATE*32 Hz, 2 Amp
-					v.draw(160, 100, v.cachePatch("WL4INTROROAD\$((elapsed/2)%6)+1\"))
+					v.draw(160, 100, v.cachePatch("WL4INTROROAD" .. ((elapsed/2)%6)+1))
 					v.draw((xpos-46)+caroffset, 119, v.cachePatch("WL4INTROCARSHADOW"))
 					v.draw(xpos, 100+caroffset, v.cachePatch("WL4INTROCAR"))
-					if elapsed == TICRATE*16/2
+					if elapsed == TICRATE*16/2 then
 						return true
 					end
-					if elapsed >= 11
+					if elapsed >= 11 then
 						local alphalevel = ease.linear(FixedDiv(min(max(elapsed-11,0), 8), 8), 0, 10)
-						if alphalevel == 10
+						if alphalevel == 10 then
 							return
 						end
 						v.drawScaled(0, 0, FRACUNIT*999, v.cachePatch("KOMBIFLASH"), (alphalevel<<V_ALPHASHIFT)|V_SNAPTOTOP|V_SNAPTOLEFT)
@@ -289,7 +289,7 @@ if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
 				[6] = function() -- Scene 5: Cat walks along the street, Wario almost runs it over.
 					-- archway and city scroll a total of 8px.
 					local alphalevel = 10-min(max((elapsed/6), 0), 10)
-					if alphalevel == 10
+					if alphalevel == 10 then
 						return
 					end
 					local ypos = min(max(elapsed-48, 0)/6,8)
@@ -298,9 +298,9 @@ if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
 					local carscale
 					local brightness
 					local carelapsed = elapsed-84-wariospeedsbyat
-					if carelapsed <= TICRATE
+					if carelapsed <= TICRATE then
 						carposition = ease.linear(FixedDiv(min(max(carelapsed,0), TICRATE), TICRATE), 200, 132)
-						print(carposition,carelapsed)
+						--print(carposition,carelapsed)
 						carscale = ease.linear(FixedDiv(min(max(carelapsed,0), TICRATE), TICRATE), FRACUNIT*7/2, FRACUNIT/8)
 						brightness = ease.linear(FixedDiv(min(max(carelapsed,0), TICRATE), TICRATE), 4, 0)
 					else
@@ -309,19 +309,19 @@ if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
 						brightness = 0
 					end
 					v.draw(160, 100+ypos, v.cachePatch("WL4INTRO5CITY"), alphalevel<<V_ALPHASHIFT)
-					if carelapsed > TICRATE
+					if carelapsed > TICRATE then
 						v.drawScaled(162*FRACUNIT, carposition*FRACUNIT, carscale, v.cachePatch("WL4INTROCARBACK0"))
 					end
 					v.draw(160, 100-ypos, v.cachePatch("WL4INTRO5ARCHWAY"), alphalevel<<V_ALPHASHIFT)
-					if carelapsed >= 0 and carelapsed <= TICRATE
-						v.drawScaled(162*FRACUNIT, carposition*FRACUNIT, carscale, v.cachePatch("WL4INTROCARBACK\$brightness\"))
+					if carelapsed >= 0 and carelapsed <= TICRATE then
+						v.drawScaled(162*FRACUNIT, carposition*FRACUNIT, carscale, v.cachePatch("WL4INTROCARBACK" .. brightness))
 					end
-					if carelapsed >= (TICRATE*7/8)+80+TICRATE
+					if carelapsed >= (TICRATE*7/8)+80+TICRATE then
 						return true
 					end
-					if carelapsed >= TICRATE*7/8
+					if carelapsed >= TICRATE*7/8 then
 						local alphalevel = ease.linear(FixedDiv(min(max((carelapsed-TICRATE*7/8)/8,0), 8), 8), 0, 10)
-						if alphalevel == 10
+						if alphalevel == 10 then
 							return
 						end
 						v.drawScaled(0, 0, FRACUNIT*999, v.cachePatch("KOMBIFLASH"), (alphalevel<<V_ALPHASHIFT)|V_SNAPTOTOP|V_SNAPTOLEFT)
@@ -331,11 +331,11 @@ if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
 		}
 
 		local scenes = gameScenes[kombiwhichgame] or gameScenes["wl4"]
-		if not scenes[kombiwl4scene] or type(scenes[kombiwl4scene]) != "function"
+		if not scenes[kombiwl4scene] or type(scenes[kombiwl4scene]) != "function" then
 			kombiwl4scene = 0 -- Skip to Scene 0! (Title Screen)
 			return
 		end
-		if scenes[kombiwl4scene]()
+		if scenes[kombiwl4scene]() then
 			kombiwl4scene = $+1
 			elapsed = 0
 		end
@@ -344,8 +344,8 @@ if not srb2p -- This isn't Wario Land 4-coded... BLOCKED!
 end
 
 addHook("MusicChange", function(oldname, newname, mflags, looping, position, prefadems, fadeinms)
-	if newname == "_title"
-		if kombiwl4scene > 0
+	if newname == "_title" then
+		if kombiwl4scene > 0 then
 			return "_wl4in", 0, true
 		else
 			return "_wl4ti"
@@ -359,19 +359,19 @@ local validkeys = {
 }
 
 addHook("KeyDown", function(key)
-	if kombiwl4scene != 0 and cv_kombiwl4titlescreen.value
-		if introtracks[currentlyplaying]
-			if key.name == "TILDE" return end
-			if not validkeys[key.name] return true end
+	if kombiwl4scene != 0 and cv_kombiwl4titlescreen.value then
+		if introtracks[currentlyplaying] then
+			if key.name == "TILDE" then return end
+			if not validkeys[key.name] then return true end
 			S_ChangeMusic("_wl4ti", true)
 			kombiwl4scene = 0
 			return true
 		end
 	end
-	if kombiwl4scene == 0 and cv_kombiwl4titlescreen.value and not menuactive and key.repeated return true end
+	if kombiwl4scene == 0 and cv_kombiwl4titlescreen.value and not menuactive and key.repeated then return true end
 end)
-
-if not solchars
+*/
+if not solchars then
 	rawset(_G, "solchars", {})
 end
 solchars["kombi"] = {SKINCOLOR_SUPERGOLD1, 2}
@@ -382,12 +382,12 @@ end
 
 local function K_RingCollect(ring, toucher)
 	if toucher and toucher.valid
-	and kombiwhogetswl4stuff[toucher.player.realmo.skin]
-		if not P_CanPickupItem(toucher.player, false) and not (ring.flags2 & MF2_NIGHTSPULL) return end
+	and kombi.getGameID(toucher.player.realmo.skin) then
+		if not P_CanPickupItem(toucher.player, false) and not (ring.flags2 & MF2_NIGHTSPULL) then return end
 		S_StartSound(toucher, sfx_saring)
 		P_SpawnMobj(ring.x, ring.y, ring.z, MT_SPARK)
 		P_GivePlayerRings(toucher.player, 1)
-		if (ring.type != MT_FLINGRING and ring.type != MT_FLINGCOIN)
+		if (ring.type != MT_FLINGRING and ring.type != MT_FLINGCOIN) then
 			if (maptol & TOL_NIGHTS) then
 				P_DoNightsScore(toucher.player)
 			else
@@ -440,7 +440,7 @@ addHook("TouchSpecial", function(special, toucher)
 	local xspeed
 	local yspeed
 	local speed = FixedMul(FixedDiv(special.info.speed*FRACUNIT,75*FRACUNIT), FixedSqrt(FixedMul(toucher.scale,special.scale)));
-	if (special.threshold > 0)
+	if (special.threshold > 0) then
 		fa = (FixedAngle(((special.threshold*30)-1)*FRACUNIT));
 	else
 		fa = 0;
@@ -625,7 +625,6 @@ kombi.mapaudios = {
 	["161 beach coast"] = "SA1EC2",
 	["greenflower city"] = "SA1SS0",
 	["mystic ruins"] = "SA1MR0",
-	["station square"] = "SA1SS0",
 	["timeless village"] = "SA1MR0",
 	
 	-- Global SFX (level -> sfx)
@@ -650,6 +649,7 @@ kombi.mapaudios = {
 	-- Per-map overrides (mapname -> {track -> {sfx, replace}})
 	["station square"] = {
 		mapnum = 3,
+		default = { sfx = sfx_sidss1, replace = "SA1SS0" },
 		ss97 = { sfx = sfx_sidss1, replace = "SA1SS0" },
 		mrun = { sfx = sfx_sidmr1, replace = "SA1MR0" },
 	},
@@ -683,6 +683,15 @@ kombi.mapaudios = {
 	},
 	["emerald coast"] = {
 		ecoa = { sfx = sfx_sidec1 },
+	},
+	["emerald coast 1"] = {
+		default = { replace = "SA1EC1", sfx = sfx_sidec1 },
+	},
+	["neo emerald coast 1"] = {
+		default = { replace = "SA1EC1", sfx = sfx_sidec1 },
+	},
+	["neo emerald coast 2"] = {
+		default = { replace = "SA1EC2", sfx = sfx_sidec2 },
 	},
 	["windy valley"] = {
 		wiva = { sfx = sfx_sidwv1 },
@@ -891,51 +900,49 @@ addHook("PlayerThink", function(player)
 end)
 
 addHook("MobjThinker", function(mo)
-	if not mo.valid or not mo.fuse return end
-	if ((mo.frame & FF_FRAMEMASK) < P)
+	if not mo.valid or not mo.fuse then return end
+	if ((mo.frame & FF_FRAMEMASK) < P) then
 		mo.frame = $+1
-		if mo.target and mo.target.valid --Stop an enemy's generic "pop" sounds.
+		if mo.target and mo.target.valid then --Stop an enemy's generic "pop" sounds.
 			S_StopSoundByID(mo.target, sfx_pop)
 		end
 	end
-	if (mo.fuse < 18)
+	if (mo.fuse < 18) then
 		local TRANS = min(FF_TRANS90, 10<<16 - (mo.fuse/2)<<16 ) --Fading away!
 		mo.frame = ($ & ~FF_TRANSMASK)|TRANS
 	end
 end, MT_SAEXPL)
 
-addHook("ThinkFrame", do
+addHook("ThinkFrame", function()
 	skincolors[SKINCOLOR_COBALTSUPER].ramp = skincolors[SKINCOLOR_SUPER_COBALT1 + abs( ( (leveltime >> 1) % 9) - 4)].ramp
 end)
 
 local coolBonuses = {100,200,300,400,500,600,800,1000,1500,2000}
 
-/* addHook("PostThinkFrame", do
-	for player in players.iterate
-	local pollvar = player.aiming
-	if pollvar
-			print(pollvar)
-		else
-			print("No camera to poll!")
-		end
-	end
-end) */
-
 addHook("TouchSpecial", function(post, mobj)
-	if kombiwhogetswl4stuff[mobj.skin] then
+	if kombi.getGameID(mobj.skin) then
 		post.info.painsound = sfx_sachek
 	else
 		post.info.painsound = sfx_strpst
 	end
 end, MT_STARPOST)
-/*
-addHook("MobjThinker", function(mobj)
-	if mobj.skin != "kombi" then return end
-	local player = mobj.player
-	if not player then return end
-	print(player.isspindashing, not (player.pflags & PF_STARTDASH))
-	if player.isspindashing and not (player.pflags & PF_STARTDASH)
-		player.pflags = $|PF_STARTDASH
+
+addHook("PlayerThink", function(player)
+	if not player.mo then return end
+	if not kombi.charDefs[player.mo.skin] then return end
+	if player.powers[pw_sneakers] then
+		if player.kombi.lastHadSneakers then return end
+		player.kombi.lastHadSneakers = true
+		player.powers[pw_sneakers] = 15*TICRATE + (TICRATE * 2/3)
+	else
+		player.kombi.lastHadSneakers = false
 	end
-end, MT_PLAYER)
-*/
+
+	if player.powers[pw_invulnerability] then
+		if player.kombi.lastHadInvuln then return end
+		player.kombi.lastHadInvuln = true
+		player.powers[pw_invulnerability] = 23*TICRATE
+	else
+		player.kombi.lastHadInvuln = false
+	end
+end)

@@ -1,6 +1,6 @@
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+	for _,slot in ipairs({...}) do
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 
@@ -15,7 +15,7 @@ states[S_PLAY_KMBI_COOLPOSE] = {
 
 -- GSRail properties, built more to lean towards SA2. Copied and pasted? Who cares, it's allowed!
 local RAIL = GS_RAILS -- do this to enable even more laziness, woohoo!
-if GS_RAILS_SKINS==nil rawset(_G,"GS_RAILS_SKINS",{}) end
+if GS_RAILS_SKINS==nil then rawset(_G,"GS_RAILS_SKINS",{}) end
 GS_RAILS_SKINS["kombi"] = {
 	["S_SKIN"] = {
 	JUMP = true, --You can jump off rails with the jump button!
@@ -57,25 +57,25 @@ GS_RAILS_SKINS["kombi"] = {
 	TRICKS = 4, --Our own custom variable to let us cut down on total lists
 	},
 	["CustomJump"] = function(p, s, GS, rail, RAMPJUMP) -- now comes the part where i have to CODE. #SIGH...
-		if RAMPJUMP == true
+		if RAMPJUMP == true then
 			p.kombirailgrindjump = true
 			p.kombirgspeed = abs(GS.railspeed)
 			p.kombi.tauntframes = GS_RAILS_SKINS[p.mo.skin].S_SKIN.TRICKS
-			if not (GS.myrail.GSnextrail and GS.myrail.GSnextrail.valid) or GS.myrail.GSnextrail.GSinvisiblerail
+			if not (GS.myrail.GSnextrail and GS.myrail.GSnextrail.valid) or GS.myrail.GSnextrail.GSinvisiblerail then
 				p.kmbilastrail = true
 			end
 		end
 	end,
 	["GrindThinker"] = function(p, s, GS, rail)
-		if GS.railc2 == 1 -- do this ONLY at the start of a Custom 2 button press.
-			if s.skin == "kombi"
+		if GS.railc2 == 1 then -- do this ONLY at the start of a Custom 2 button press.
+			if s.skin == "kombi" then
 				p.kombirgtrick = true
 				p.kombic2trickheld = true -- do this to enable bringing up our cool bonus by even a little
 				p.kombirgspeed = abs(GS.railspeed)
 				p.kombinextrail = GS.myrail.GSnextrail
 				p.kombi.tauntframes = GS_RAILS_SKINS[p.mo.skin].S_SKIN.TRICKS
 				GS_RAILS_SKINS[p.mo.skin]["S_SKIN"]["JUMPBOOST"] = false -- disable farming speed via this method
-				if RAIL
+				if RAIL then
 					RAIL.ExitRail(s, true, "jump")
 				end
 				GS_RAILS_SKINS[p.mo.skin]["S_SKIN"]["JUMPBOOST"] = true
@@ -87,7 +87,7 @@ GS_RAILS_SKINS["kombi"] = {
 		p.kombicandoshit = nil
 		GS.railc1 = 0
 		p.punchwait = 12
-		if p.kombirgtrick
+		if p.kombirgtrick then
 			K_GiveSA2Bonus(p,min((FixedInt((max(p.kombirgspeed-36*FRACUNIT,0))/34*10))+((p.didc2trick or 0)/3),10))
 			p.kombic2trickheld = nil
 			p.kombirgtrick = nil
@@ -138,18 +138,18 @@ GS_RAILS_SKINS["shayde"] = {
 	TRICKS = 4, --Our own custom variable to let us cut down on total lists
 	},
 	["CustomJump"] = function(p, s, GS, rail, RAMPJUMP) -- now comes the part where i have to CODE. #SIGH...
-		if RAMPJUMP == true
+		if RAMPJUMP == true then
 			p.kombirailgrindjump = true
 			p.kombirgspeed = abs(GS.railspeed)
 			p.kombi.tauntframes = GS_RAILS_SKINS[p.mo.skin].S_SKIN.TRICKS
-			if not (GS.myrail.GSnextrail and GS.myrail.GSnextrail.valid) or GS.myrail.GSnextrail.GSinvisiblerail
+			if not (GS.myrail.GSnextrail and GS.myrail.GSnextrail.valid) or GS.myrail.GSnextrail.GSinvisiblerail then
 				p.kmbilastrail = true
 			end
 		end
 	end,
 	["GrindThinker"] = function(p, s, GS, rail)
 		p.punchwait = 12
-		if GS.railc2 == 1 -- do this ONLY at the start of a Custom 2 button press.
+		if GS.railc2 == 1 then -- do this ONLY at the start of a Custom 2 button press.
 			p.kombiboost = $-(100*FRACUNIT/32)
 			p.kombirgtrick = true
 			p.kombic2trickheld = true -- do this to enable bringing up our cool bonus by even a little
@@ -157,7 +157,7 @@ GS_RAILS_SKINS["shayde"] = {
 			p.kombinextrail = GS.myrail.GSnextrail
 			p.kombi.tauntframes = GS_RAILS_SKINS[p.mo.skin].S_SKIN.TRICKS
 			GS_RAILS_SKINS[p.mo.skin]["S_SKIN"]["JUMPBOOST"] = false -- disable farming speed via this method
-			if RAIL
+			if RAIL then
 				RAIL.ExitRail(s, true, "jump")
 			end
 			GS_RAILS_SKINS[p.mo.skin]["S_SKIN"]["JUMPBOOST"] = true
@@ -168,7 +168,7 @@ GS_RAILS_SKINS["shayde"] = {
 		p.kombicandoshit = nil
 		GS.railc1 = 0
 		p.punchwait = 12
-		if p.kombirgtrick
+		if p.kombirgtrick then
 			K_GiveSA2Bonus(p,min((FixedInt((max(p.kombirgspeed-36*FRACUNIT,0))/34*10))+((p.didc2trick or 0)/3),10))
 			p.kombic2trickheld = nil
 			p.kombirgtrick = nil
@@ -178,11 +178,12 @@ GS_RAILS_SKINS["shayde"] = {
 	end,
 }
 
+---@param player player_t
 addHook("PlayerThink", function(player)
-	if not player.mo return end
-	if player.kombirailgrindjump == true
+	if not player.mo then return end
+	if player.kombirailgrindjump == true then
 		player.kombirgjumpclock = ($ or 0)+1
-		if (player.mo.state == S_PLAY_JUMP or player.mo.state == S_PLAY_STND) and player.kombirgjumpclock > 35
+		if (player.mo.state == S_PLAY_JUMP or player.mo.state == S_PLAY_STND) and player.kombirgjumpclock > 35 then
 			if player.mo.state == S_PLAY_JUMP then
 				player.mo.state = S_PLAY_KMBI_COOLPOSE
 				player.mo.frame = P_RandomRange(0, player.kombi.tauntframes-1)
@@ -190,7 +191,7 @@ addHook("PlayerThink", function(player)
 			-- player.kmbilastrail
 			local toadd = min(FixedInt((player.kombirgspeed or 0)/100*10),10)
 			-- local toadd = 10
-			if player.kmbilastrail
+			if player.kmbilastrail then
 				toadd = min($,10)
 			end
 			K_GiveSA2Bonus(player,toadd)
@@ -201,24 +202,24 @@ addHook("PlayerThink", function(player)
 			player.kmbilastrail = nil
 		end
 	end
-	player.kombibonuses = $ or {}
-	for k,b in ipairs(player.kombibonuses) do
+	player.kombi.bonuses = $ or {}
+	for k,b in ipairs(player.kombi.bonuses) do
 		b['bclock'] = $+1
-		if b['bclock'] > TICRATE*2
-			table.remove(player.kombibonuses, k)
+		if b['bclock'] > TICRATE*2 then
+			table.remove(player.kombi.bonuses, k)
 		end
 	end
-	if (player.mo.eflags & MFE_JUSTHITFLOOR)
+	if (player.mo.eflags & MFE_JUSTHITFLOOR) then
 		player.kombicandoshit = nil
-		if player.kombirgtrick -- imagine hitting the floor while tricking offa rail lmfaoooo
+		if player.kombirgtrick then -- imagine hitting the floor while tricking offa rail lmfaoooo
 			player.kombirgtrick = nil
 			player.kombirgspeed = nil
 		end
 	end
-	if not (player.cmd.buttons & BT_CUSTOM2) and player.kombic2trickheld
+	if not (player.cmd.buttons & BT_CUSTOM2) and player.kombic2trickheld then
 		player.kombic2trickheld = false
 	end
-	if (player.cmd.buttons & BT_CUSTOM2) and player.kombic2trickheld == false
+	if (player.cmd.buttons & BT_CUSTOM2) and player.kombic2trickheld == false then
 		player.mo.state = S_KOMBITRICK
 		player.mo.frame = (P_RandomRange(0, player.kombi.tauntframes-1))
 		player.didc2trick = ($ or 0)+1

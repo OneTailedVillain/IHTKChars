@@ -1,119 +1,3 @@
-/*
-1. Enhanced Aerial SPIN (Slam) Variations
-
-A. Charged Air Slam:
-
-    Description: When SPIN is activated in the air, allow the player to “charge” the slam for a brief moment (e.g., by holding the SPIN button during the startup phase). A charged slam takes longer to initiate but, when released, increases the downward force and splash radius upon impact.
-
-    Damage:
-
-        Normal Slam: 5 pips on a direct hit.
-
-        Charged Slam: 7 pips within the impact radius (with damage falling off at the edges).
-
-    Quirk: If the charged slam hits a breakable floor, Bionik loses his bounce (similar to your planned idea), but it might also stun nearby enemies for a split second, rewarding precise timing.
-
-B. Momentum-Sync Slam:
-
-    Description: The damage of the aerial slam can scale slightly with the horizontal velocity at the time of the SPIN release. This encourages players to set up their momentum (for example, after a slide) before slamming.
-
-    Damage:
-
-        Base of 5 pips, with up to an extra 2 pips added at maximum horizontal momentum (totaling 7 pips).
-
-    Quirk: This scaling shouldn’t penalize beginners since it’s an optional mechanic for advanced players looking to maximize damage.
-
-2. Slide/Dash Enhancements
-
-A. Slide Impact Boost:
-
-    Description: While sliding (initiated with SPIN on the ground), if Bionik collides with a Badnik or obstacle at high speed, he can deal damage that scales with velocity.
-
-    Damage:
-
-        A baseline of 2 pips at lower speeds, increasing up to 4 pips when near maximum dash velocity.
-
-    Quirk: To keep it beginner-friendly, the damage scaling is subtle; players will notice that maintaining momentum is beneficial without needing to micromanage exact speeds.
-
-B. Dashmode Overdrive:
-
-    Description: When Dashmode is active, add a “trail” effect where Bionik leaves a short-lived burst of kinetic energy behind him. Any enemy caught in this trail takes damage.
-
-    Damage:
-
-        Each enemy hit by the trail receives 3 pips of damage.
-
-    Quirk: Since most players will already be above normal speed when Dashmode kicks in, the overdrive can also break spikes and lightly stagger small Badniks on contact.
-
-3. Hover and Landing Combos
-
-A. Hover Transition Attack:
-
-    Description: While hovering (using JUMP in the air), if the player initiates a rapid descent by tapping SPIN, Bionik can perform a controlled “ground pound” that generates a shockwave upon landing.
-
-    Damage:
-
-        Direct hit on an enemy during descent: 4 pips.
-
-        Shockwave effect on landing: 2 pips to any enemy caught in the radius.
-
-    Quirk: This move is limited by the hover’s overheating mechanic, ensuring it can’t be spammed indefinitely and adding a strategic element.
-
-B. Quick Recovery Bounce:
-
-    Description: After a successful aerial SPIN slam on a breakable surface (or enemy), offer a brief window where Bionik “bounces” slightly. This bounce could be less about recovery and more a reward for linking moves.
-
-    Damage:
-
-        No extra damage; it’s purely a mobility reward, but linking a bounce into a slide can chain damage (e.g., 2 extra pips if the slide connects with another enemy immediately).
-
-4. Weapon and Fire Extensions
-
-A. Charged Buster Variation:
-
-    Description: Building on the Mega Man 4–style FIRE, allow a charge shot that, once fully charged, fires a larger projectile with a wider hitbox.
-
-    Damage:
-
-        Standard FIRE: 3 pips per shot.
-
-        Charged FIRE: 7 pips on a direct hit.
-
-    Quirk: The charge time should be long enough that it doesn’t replace the basic shot for beginners, but offers a higher damage option for players who master timing.
-
-B. Reactive Weapon Swap:
-
-    Description: When switching weapons (WPNPREV/WPNNEXT), provide a short “weapon flash” effect that can briefly alter the next shot’s properties (for example, a slight spread or increased speed for a few seconds).
-
-    Damage:
-
-        No direct pip change, but the altered projectile properties could lead to situational extra damage (for example, 1–2 bonus pips if multiple enemies are hit).
-
-    Quirk: This encourages players to experiment with boss rewards and adds a layer of tactical diversity without making the base controls harder to learn.
-
-5. Additional Utility/Quirky Moves
-
-A. Wall Bounce (Similar to Kombi’s Wallkick):
-
-    Description: Introduce a simple wallbounce mechanic when SPIN or DASH mode collides with a wall. The bounce should give Bionik a small boost in the opposite direction.
-
-    Damage:
-
-        If an enemy is adjacent to the wall at the moment of bounce, deal 2 pips.
-
-    Quirk: The bounce’s effectiveness can be slightly influenced by the speed at impact (a subtle nod to Kombi’s wallkick without overcomplicating the control).
-
-B. Kinetic Overload (Advanced Dashmode Option):
-
-    Description: As a higher-tier mechanic, allow players in full Dashmode (at maximum speed) to trigger a short-duration “kinetic overload” where every hit against an enemy temporarily increases damage output for subsequent hits.
-
-    Damage:
-
-        Base damage remains the same, but during overload, enemy contact could deal an extra 1 pip per successive enemy hit (up to an extra 3 pips total).
-
-    Quirk: This is an optional mechanic for high-level play and can be visualized with a distinct color or aura. Beginners can ignore it without breaking the basic flow.
-*/
-
 local SECUNIT = 1000 -- alternate version of FRACUNIT to better deal with 0.4
 
 -- Helper function: converts a numeric string into a fixed-point integer.
@@ -168,15 +52,7 @@ local function timeToTics(timeStr)
     return (totalFixedSeconds * TICRATE) / SECUNIT
 end
 
---- Class representing a Megaman player.
----@class megaman_t
----@field curpips number
----@field maxpips number
----@field weapon string
----@field inv table<string, boolean>
----@field ammo table<string, number>
----@field weapondelay number
----@field sliding boolean
+-- Class representing a Megaman player (type documented in init.lua)
 local KombiMM = {}
 KombiMM.__index = KombiMM
 
@@ -217,8 +93,9 @@ local function HL1DecrementAmmo(player)
 end
 
 ---Spawns the projectile for a charged weapon.
----@param fullcharge (boolean): whether the charge was held long enough for full effect.
----@param mystats: the current mode's stats.
+---@param player table The player object.
+---@param fullcharge boolean Whether the charge was held long enough for full effect.
+---@param mystats table The current mode's stats.
 local function spawnChargedProjectile(player, fullcharge, mystats)
     local weaponID = player.kombimm.weapon
     local wepstats = KMM_WpnStats[weaponID]
@@ -290,7 +167,7 @@ end
 
 -- Called every tick when the fire button is held/released.
 local function ProcessWeaponFire(player, mode)
-	if player.kombimm.weapondelay return end
+	if player.kombimm.weapondelay then return end
     local weaponID = player.kombimm.weapon
     local wepstats = KMM_WpnStats[weaponID]
     local mystats  = wepstats and wepstats[mode]
@@ -514,7 +391,7 @@ function A_CutterReturn(actor, var1, var2)
     end
 
 	-- Return to sender if close enough
-	if dist <= 60*FRACUNIT and actor.target.player and actor.target.player.kombimm
+	if dist <= 60*FRACUNIT and actor.target.player and actor.target.player.kombimm then
 		actor.target.player.kombimm.weapondelay = 0
 		P_ExplodeMissile(actor)
 		return
@@ -549,12 +426,12 @@ local function HL_TheRaycastingAtHome(mobj)
         end
         shooter.flags = shooter.flags & ~MF_NOCLIP
     end
-	if mobj.type == MT_KMM_ROLLINGCUTTER
+	if mobj.type == MT_KMM_ROLLINGCUTTER then
 		mobj.rollingcutterlifetime = ($ or 0) + 1
-		if mobj.rollingcutterlifetime % 22 == 1
+		if mobj.rollingcutterlifetime % 22 == 1 then
 			S_StartSound(mobj, sfx_kmmcut)
 		end
-		if mobj.rollingcutterlifetime > 24
+		if mobj.rollingcutterlifetime > 24 then
 			mobj.mmdamage = 0
 			A_CutterReturn(mobj, 22*FRACUNIT, 0)
 		end

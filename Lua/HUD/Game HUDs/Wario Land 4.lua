@@ -4,6 +4,8 @@
 local helpers = _K_HELPERS
 local cachePatch = helpers.cachePatch
 
+---@param v videolib
+---@param player player_t
 local function WL4HUD(v, player)
     -- Constants
     local MAX_HEARTS_PER_ROW = 8
@@ -20,7 +22,7 @@ local function WL4HUD(v, player)
         local shield = player.powers and player.powers[pw_shield] or 0
         local fireflower = (shield & SH_FIREFLOWER) >> 9
         local force = (shield & SH_FORCE) >> 8
-        local forceHP = min((shield & SH_FORCEHP), (shield & SH_FORCE))
+        local forceHP = (shield & SH_FORCEHP) + ((shield & SH_FORCE) >> 8)
         local whirlwind = (shield & SH_WHIRLWIND) >> 1
         local pity = (shield & SH_PITY)
 
@@ -31,13 +33,15 @@ local function WL4HUD(v, player)
     local xpos = BASE_XPOS
     local ypos = hudinfo[HUD_SCORE].y + 12
 
+    -- local maxHealth = max(actualhealth, player.kombi.maxhealth or 0)
+	local maxHealth = (actualhealth - player.kombi.health) + player.kombi.maxhealth
+
     -- Offset so rows are centered when not full
-    local offset = (MAX_HEARTS_PER_ROW - min(max(actualhealth, MAX_HEARTS_PER_ROW), MAX_HEARTS_PER_ROW)) * 4
+    local offset = (MAX_HEARTS_PER_ROW - min(max(maxHealth, MAX_HEARTS_PER_ROW), MAX_HEARTS_PER_ROW)) * 4
     xpos = xpos + offset
 
     local combinedTime = (leveltime or 0) + (player.leveltimeadd or 0)
     local minihearts = player.kombi.minihearts or 0
-    local maxHealth = max(actualhealth, player.kombi.maxhealth or 0)
 
     local tickbar
     if player.kombi.health ~= nil and minihearts > -10 then
@@ -77,7 +81,7 @@ local function WL4HUD(v, player)
 
     if tickbar then
         xpos = xpos - offset
-        ypos = ypos + TICKBAR_Y_OFFSET + ((((max(actualhealth, K_GetSetting(player, "maxHealthWL4")) - 1) / MAX_HEARTS_PER_ROW)) * 8)
+        ypos = ypos + TICKBAR_Y_OFFSET + ((((max(maxHealth, K_GetSetting(player, "maxHealthWL4")) - 1) / MAX_HEARTS_PER_ROW)) * 8)
         v.draw(xpos, ypos, tickbar, V_HUDTRANS | V_SNAPTORIGHT | V_SNAPTOTOP | V_PERPLAYER)
     end
 end

@@ -7,7 +7,7 @@ local PROMPT_DASH_ATTACK				 = "Dash Attack"		-- Button prompt for dash attack
 local BASH_TIMER_DELAY					 = 10					-- Delay for punchwait or bash timer, can be customized
 
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
+	for _,slot in ipairs({...}) do
 		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
@@ -62,10 +62,7 @@ end
 
 // CUSTOMIZE SECTION START
 local skin = "kombi" // your character here
-rawset(_G, "kombiwhocanbash", { -- Characters who get to use the shoulder bash
-	["kombi"] = BT_CUSTOM1,
-	-- Avaryce can do this, too, but he has his own logic.
-})
+-- Avaryce can do "headbash" too, but he has his own logic.
 local thebutton = BT_CUSTOM2 // the button needed to do the punch
 local sound = sfx_wl4sba	   // the sound of the punch
 local punchlenght = 55		 // the length of the punch
@@ -74,15 +71,15 @@ local cooldownhud = false	  // if this is true, the cooldown will be shown in a 
 // CUSTOMIZE SECTION END -- PROCEED BELOW IF YOU KNOW WHAT YOU’RE DOING
 
 local function SafeFreeSlot(...)
-	for _,slot in ipairs({...})
-		if not rawget(_G, slot) freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
+	for _,slot in ipairs({...}) do
+		if not rawget(_G, slot) then freeslot(slot) end -- Ensure we don't accidentally overlap existing freeslots
 	end
 end
 SafeFreeSlot("S_PLAY_KOMBISBASH", "SPR2_BASH")
 
 states[S_PLAY_KOMBISBASH] = {
 	sprite = SPR_PLAY,
-	frame = A|SPR2_BASH|FF_ANIMATE,
+	frame = SPR2_BASH|FF_ANIMATE,
 	tics = punchlenght,
 	var1 = 3,
 	var2 = 4,
@@ -94,6 +91,7 @@ local function NormalizeAngle(angle)
 	return (angle + 180*FRACUNIT) % (360*FRACUNIT) - 180*FRACUNIT
 end
 
+---@param player player_t
 addHook("PlayerThink", function(player)
 	if PSO then return end
 	if not player.mo then return end
@@ -119,7 +117,7 @@ addHook("PlayerThink", function(player)
 			player.realmo.headbashing = 0
 			player.realmo.punchtime = 0
 			player.kombi.speedinc = 0
-			if not srb2p and kombiwhogetswl4stuff[player.mo.skin] and not player.mo.kombislopetimer then
+			if not srb2p and kombi.getGameID(player.mo.skin) and not player.mo.kombislopetimer then
 				player.powers[pw_strong] = 0
 			end
 		end
@@ -179,7 +177,7 @@ addHook("PlayerThink", function(player)
 				player.realmo.headbashing = 0
 				player.kombi.speedinc = 0
 				player.realmo.translation = nil
-				if not srb2p and kombiwhogetswl4stuff[player.mo.skin] and not player.mo.kombislopetimer then
+			if not srb2p and kombi.getGameID(player.mo.skin) and not player.mo.kombislopetimer then
 					player.powers[pw_strong] = 0
 				end
 			end
@@ -193,6 +191,7 @@ addHook("PlayerThink", function(player)
 		end
 		if player.realmo.headbashing and leveltime % 3 == 0 then
 			local punchtrail = P_SpawnGhostMobj(player.realmo)
+			punchtrail.flags = $ & ~(MF_ENEMY|MF_BOSS|MF_SHOOTABLE)
 			punchtrail.fuse = 9
 			punchtrail.blendmode = AST_ADD
 			if player.realmo.skin == "kombi" then
@@ -206,7 +205,7 @@ addHook("PlayerThink", function(player)
 		end
 	end
 	if player.realmo.punchtime == 1 then
-		if not srb2p and kombiwhogetswl4stuff[player.mo.skin] and not player.mo.kombislopetimer then
+		if not srb2p and kombi.getGameID(player.mo.skin) and not player.mo.kombislopetimer then
 			player.powers[pw_strong] = 0
 		end
 		player.realmo.state = S_PLAY_DASH
@@ -226,11 +225,11 @@ addHook("PlayerThink", function(player)
 		player.realmo.bashdisabled = nil
 	end
 
-	if player.realmo and kombiwhocanbash[player.realmo.skin] and (player.cmd.buttons & kombiwhocanbash[player.realmo.skin])
+	if player.realmo and kombi.getBashAbility(player.realmo.skin) and (player.cmd.buttons & (kombi.getBashAbility(player.realmo.skin) or 0))
 	   and not player.powers[pw_carry]
 	   and not (player.hyper and player.hyper.capable and player.powers[pw_super])
 	   and K_GetSetting(player, "enableShoulderBash") then
-		if (player.lastbuttons & kombiwhocanbash[player.realmo.skin]) then return end
+		if (player.lastbuttons & (kombi.getBashAbility(player.realmo.skin) or 0)) then return end
 		-- For Kombi, allow shoulder bash mid-air if enabled
 		if (player.speed < AUTODASH_THRESHOLD or (inAir and player.realmo.skin == "kombi"))
 		   and MID_AIR_SHOULDER_BASH_ENABLED
@@ -274,11 +273,13 @@ addHook("PlayerThink", function(player)
 	end
 end)
 
+---@param player player_t
 addHook("PlayerThink", function(player)
+	if player != displayplayer then return end
 	if PSO then return end
 	if not player.mo then return end
 	if player.mo.skin ~= "kombi" then return end
-	if player.realmo and kombiwhocanbash[player.realmo.skin] then
+	if player.realmo and kombi.getBashAbility(player.realmo.skin) then
 		if player.realmo.punching == false
 		   and player.realmo.punchtime <= 0
 		   and player.powers[pw_carry] ~= CR_GRINDRAIL
@@ -347,7 +348,7 @@ addHook("MobjMoveBlocked", function(target, mobj, line)
 		if target.player and target.player.lightdash then
 			target.state = S_PLAY_PAIN
 			P_SetObjectMomZ(target, 8*FRACUNIT, false)
-			P_InstaThrust(target, target.player.drawangle, -10*FRACUNIT)
+			P_InstaThrust(target, target.punchangle, -10*FRACUNIT)
 			target.player.lightspeeddashable = 0
 			target.player.lightdash = 0
 			S_StartSound(nil, sfx_lspdwa, target.player)
@@ -358,10 +359,10 @@ addHook("MobjMoveBlocked", function(target, mobj, line)
 			target.kombislopetimer = 0
 			target.state = S_PLAY_PAIN
 			P_SetObjectMomZ(target, 8*FRACUNIT, false)
-			P_InstaThrust(target, target.player.drawangle, -10*FRACUNIT)
+			P_InstaThrust(target, target.punchangle, -10*FRACUNIT)
 		else
 			P_SetObjectMomZ(target, 4*FRACUNIT, false)
-			P_InstaThrust(target, target.player.drawangle, -10*FRACUNIT)
+			P_InstaThrust(target, target.punchangle, -10*FRACUNIT)
 		end
 		target.state = S_PLAY_FALL
 		target.punching = false
@@ -370,7 +371,7 @@ addHook("MobjMoveBlocked", function(target, mobj, line)
 		target.bashdisabled = true
 		target.player.kombi.speedinc = 0
 		S_StartSound(target, sfx_wlsbwa)
-		if not srb2p and kombiwhogetswl4stuff[target.skin] and not target.kombislopetimer then
+		if not srb2p and kombi.getGameID(target.skin) and not target.kombislopetimer then
 			target.player.powers[pw_strong] = 0
 		end
 	end
